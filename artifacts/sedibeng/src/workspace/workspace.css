@@ -252,6 +252,13 @@
 .ws-handoff-card .ws-timeline { margin: 12px 0; }
 .ws-handoff-card .ws-timeline li { gap: 5px; }
 .ws-handoff-actions { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
+.ws-handoff-chat-summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-top: 12px; border: 1px solid var(--ws-line); border-radius: 12px; background: #fbfaf6; }
+.ws-handoff-chat-summary .ws-conversation-icon { width: 32px; height: 32px; border-radius: 10px; }
+.ws-handoff-chat-summary p { flex: 1; color: var(--ws-muted); font-size: 12.5px; }
+.ws-handoff-dialog { display: flex; flex-direction: column; width: min(680px, calc(100vw - 24px)); max-width: 680px; height: min(760px, 90dvh); max-height: 90dvh; gap: 14px; overflow: hidden; }
+.ws-handoff-dialog .ws-conversation { display: flex; flex: 1; flex-direction: column; min-height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; }
+.ws-handoff-dialog .ws-message-list { flex: 1 1 auto; min-height: 120px; max-height: min(44dvh, 460px); overscroll-behavior: contain; }
+.ws-handoff-dialog .ws-message-form textarea { max-height: 120px; }
 .ws-handoff-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 10px 0; }
 .ws-handoff-form label { display: grid; gap: 5px; min-width: 150px; color: var(--ws-muted); font-size: 12.5px; }
 .ws-handoff-form label:has(textarea) { flex: 1 1 100%; }
@@ -369,6 +376,10 @@
   .ws-ready-panel { align-items: stretch; flex-direction: column; }
   .ws-ready-panel .ws-btn { align-self: flex-start; }
   .ws-receipt-panel > .ws-btn { width: 100%; }
+  .ws-handoff-chat-summary { align-items: flex-start; flex-wrap: wrap; }
+  .ws-handoff-chat-summary p { flex: 1 1 calc(100% - 50px); padding-top: 6px; }
+  .ws-handoff-chat-summary > .ws-btn { flex: 1 1 100%; justify-content: center; }
+  .ws-handoff-dialog { width: calc(100vw - 20px); height: 92dvh; max-height: 92dvh; padding: 18px; }
   .ws-live-label { font-size: 0; gap: 0; }
   .ws-live-label i { width: 8px; height: 8px; }
   .ws-message { width: 94%; }

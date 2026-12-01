@@ -2,6 +2,14 @@ import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, LockKeyhole, MessageCircle, PackageCheck } from 'lucide-react';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
   type FulfilmentOrder,
   getGetNotificationsQueryKey, getGetOrderMessagesQueryKey, getGetOrdersQueryKey,
   useCreateOrderMessage, useGetOrderMessages, useUpdateOrderStatus,
@@ -20,6 +28,7 @@ export function FulfilmentOrderCard({ order, role, onChanged }: {
   const [quantityReceived, setQuantityReceived] = useState(1);
   const [actionError, setActionError] = useState<unknown>();
   const [actionSuccess, setActionSuccess] = useState('');
+  const [conversationOpen, setConversationOpen] = useState(false);
   const closed = order.status === 'FULFILLED' || order.status === 'CANCELLED';
   const hasReadyEvent = order.events.some((event) => event.eventType === 'GOODS_READY');
   const conversationAvailable = hasReadyEvent || ['READY_FOR_HANDOFF', 'PARTIALLY_HANDED_OVER', 'HANDED_OVER', 'PARTIALLY_RECEIVED', 'RECEIVED', 'FULFILLED'].includes(order.status);
@@ -105,7 +114,34 @@ export function FulfilmentOrderCard({ order, role, onChanged }: {
       <Feedback error={actionError} success={actionSuccess}/>
 
       {conversationAvailable && (
-        <HandoffConversation orderId={order.id} closed={closed} />
+        <>
+          <div className="ws-handoff-chat-summary">
+            <span className="ws-conversation-icon"><MessageCircle size={17}/></span>
+            <p>Coordinate the handoff in a private conversation.</p>
+            <Dialog open={conversationOpen} onOpenChange={setConversationOpen}>
+              <DialogTrigger asChild>
+                <button
+                  type="button"
+                  className="ws-btn ws-btn-ghost ws-btn-sm"
+                  data-testid={`button-open-handoff-chat-${order.id}`}
+                >
+                  <MessageCircle size={14}/>Open conversation
+                </button>
+              </DialogTrigger>
+              <DialogContent className="ws-dialog-wide ws-handoff-dialog">
+                <DialogHeader>
+                  <DialogTitle>Handoff conversation</DialogTitle>
+                  <DialogDescription>
+                    {order.requestTitle} · private to the donor and school
+                  </DialogDescription>
+                </DialogHeader>
+                {conversationOpen && (
+                  <HandoffConversation orderId={order.id} closed={closed} />
+                )}
+              </DialogContent>
+            </Dialog>
+          </div>
+        </>
       )}
     </article>
   );
@@ -117,6 +153,7 @@ function HandoffConversation({ orderId, closed }: { orderId: string; closed: boo
     query: {
       enabled: true,
       refetchInterval: closed ? false : 7000,
+      refetchIntervalInBackground: false,
       queryKey: getGetOrderMessagesQueryKey(orderId),
     },
   });
@@ -145,7 +182,7 @@ function HandoffConversation({ orderId, closed }: { orderId: string; closed: boo
     <section className="ws-conversation" aria-labelledby={`conversation-${orderId}`}>
       <header className="ws-conversation-head">
         <span className="ws-conversation-icon"><MessageCircle size={18}/></span>
-        <div><h4 id={`conversation-${orderId}`}>Handoff conversation</h4><p>Private to the donor and school</p></div>
+        <div><h4 id={`conversation-${orderId}`}>Messages</h4><p>Private to the donor and school</p></div>
         <span className="ws-live-label"><i/>Updates automatically</span>
       </header>
       <div className="ws-privacy-reminder" role="note"><LockKeyhole size={15}/><p>Keep messages to practical handoff arrangements. Do not share learner names, photos, addresses, or other identifying details. Role labels are shown, but do not guarantee anonymity.</p></div>
