@@ -1481,6 +1481,28 @@ export const GetOrdersResponse = zod.array(GetOrdersResponseItem)
 
 
 /**
+ * @summary List handoff conversations visible to the signed-in account
+ */
+export const GetMessageThreadsResponseItem = zod.object({
+  "orderId": zod.string().uuid(),
+  "requestId": zod.string().uuid(),
+  "requestTitle": zod.string(),
+  "partnerName": zod.string(),
+  "quantity": zod.number().int(),
+  "unit": zod.string(),
+  "status": zod.enum(['AWAITING_TEACHER_APPROVAL', 'PREPARING', 'READY_FOR_HANDOFF', 'PARTIALLY_HANDED_OVER', 'HANDED_OVER', 'PARTIALLY_RECEIVED', 'RECEIVED', 'RESOLUTION_REQUIRED', 'FULFILLED', 'CANCELLED']),
+  "lastMessage": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "body": zod.string(),
+  "senderLabel": zod.enum(['Donor', 'School']),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "lastActivityAt": zod.coerce.date()
+})
+export const GetMessageThreadsResponse = zod.array(GetMessageThreadsResponseItem)
+
+
+/**
  * @summary Update fulfilment progress for an owned order
  */
 export const UpdateOrderStatusParams = zod.object({

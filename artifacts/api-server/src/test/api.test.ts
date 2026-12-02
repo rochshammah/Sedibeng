@@ -84,6 +84,7 @@ describe("API authentication boundaries", () => {
       assert.deepEqual(await response.json(), { error: "Sign in to continue." });
     }
     assert.equal((await fetch(`${baseUrl}/api/v1/orders`)).status, 401);
+    assert.equal((await fetch(`${baseUrl}/api/v1/message-threads`)).status, 401);
     assert.equal(
       (await fetch(`${baseUrl}/api/v1/orders/00000000-0000-4000-8000-000000000000/messages`)).status,
       401,

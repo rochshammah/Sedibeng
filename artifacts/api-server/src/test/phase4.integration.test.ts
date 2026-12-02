@@ -547,6 +547,79 @@ suite("Phase 4: goods, locations and discovery", () => {
       json: { action, actionId, ...extra },
     });
 
+    it("lists only accessible message threads and refreshes each thread summary", async () => {
+      const request = await publishRequest("tG", "G", {
+        title: "Messages inbox request",
+        quantity: 4,
+      });
+      const offer = await as.donor1("POST", "/sponsorships", {
+        json: { requestId: request.id, quantity: 2 },
+      });
+      assert.equal(offer.status, 201, offer.text);
+      assert.equal(
+        (await as.tG("POST", `/sponsorships/${offer.json.id}/decision`, {
+          json: { decision: "APPROVE" },
+        })).status,
+        200,
+      );
+      const order = ((await as.donor1("GET", "/orders")).json as Json[]).find(
+        (row) => row.sponsorshipId === offer.json.id,
+      )!;
+
+      let donorThreads = (await as.donor1("GET", "/message-threads")).json as Json[];
+      assert.ok(!donorThreads.some((thread) => thread.orderId === order.id));
+      assert.equal(
+        (await act(as.donor1, order.id, "MARK_READY")).status,
+        200,
+      );
+
+      donorThreads = (await as.donor1("GET", "/message-threads")).json as Json[];
+      const emptyThread = donorThreads.find((thread) => thread.orderId === order.id);
+      assert.ok(emptyThread, "a ready handoff is available before the first message");
+      assert.equal(emptyThread.lastMessage, null);
+      assert.equal(emptyThread.requestId, request.id);
+      assert.equal(emptyThread.requestTitle, "Messages inbox request");
+      assert.match(emptyThread.partnerName, /Gaborone School/);
+
+      const sent = await as.donor1("POST", `/orders/${order.id}/messages`, {
+        json: { actionId: randomUUID(), body: "I can bring the goods on Friday." },
+      });
+      assert.equal(sent.status, 201, sent.text);
+
+      donorThreads = (await as.donor1("GET", "/message-threads")).json as Json[];
+      const donorThread = donorThreads.find((thread) => thread.orderId === order.id);
+      assert.ok(donorThread);
+      assert.ok(donorThread.lastMessage);
+      assert.equal(donorThread.lastMessage.body, "I can bring the goods on Friday.");
+      assert.equal(donorThread.lastMessage.senderLabel, "Donor");
+
+      const teacherThreads = (await as.tG("GET", "/message-threads")).json as Json[];
+      const teacherThread = teacherThreads.find((thread) => thread.orderId === order.id);
+      assert.ok(teacherThread);
+      assert.ok(teacherThread.lastMessage);
+      assert.equal(teacherThread.lastMessage.body, "I can bring the goods on Friday.");
+      assert.equal(teacherThread.partnerName, "Test donor1");
+      assert.ok(
+        !((await as.donor2("GET", "/message-threads")).json as Json[]).some(
+          (thread) => thread.orderId === order.id,
+        ),
+        "another donor cannot discover the thread",
+      );
+      assert.ok(
+        !((await as.tK("GET", "/message-threads")).json as Json[]).some(
+          (thread) => thread.orderId === order.id,
+        ),
+        "a teacher at another school cannot discover the thread",
+      );
+      const teacherNotices = (await as.tG("GET", "/notifications")).json as Json[];
+      assert.ok(
+        teacherNotices.some(
+          (notice) => notice.targetPath === `/teacher/messages?order=${order.id}`,
+        ),
+        "new-message notifications open the matching inbox thread",
+      );
+    });
+
     it("tracks partial handoffs and receipts, protects school notes, and closes only after distribution", async () => {
       const request = await publishRequest("tG", "G", {
         title: "Phase 5 shoes",

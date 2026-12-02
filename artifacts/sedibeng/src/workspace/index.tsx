@@ -4,6 +4,7 @@ import { NotificationsPage } from './common';
 import { DonorActivity, DonorGoods, DonorHome, DonorMe, DonorOfferDetail, DonorRequest, DonorSaved } from './donor';
 import { TeacherGoods, TeacherHandoffs, TeacherHome, TeacherMe, TeacherOffers, TeacherRequestDetail, TeacherRequestForm, TeacherRequests, TeacherOfferDetail } from './teacher';
 import { AdminHome, AdminModeration, AdminReports, AdminUsers, AdminVerifications } from './admin';
+import { MessagesPage } from './messages';
 
 // Which workspace (if any) a URL belongs to.
 export function areaForPath(path: string): Area | null {
@@ -26,6 +27,7 @@ export function Workspace({ area }: { area: Area }) {
             <Route path="/donor/request/:id" component={DonorRequest} />
             <Route path="/donor/goods" component={DonorGoods} />
             <Route path="/donor/activity" component={DonorActivity} />
+            <Route path="/donor/messages" component={MessagesPage} />
             <Route path="/donor/activity/:id" component={DonorOfferDetail} />
             <Route path="/donor/notifications" component={NotificationsPage} />
             <Route path="/donor/me" component={DonorMe} />
@@ -43,6 +45,7 @@ export function Workspace({ area }: { area: Area }) {
             <Route path="/teacher/offers" component={TeacherOffers} />
             <Route path="/teacher/offers/:id" component={TeacherOfferDetail} />
             <Route path="/teacher/handoffs" component={TeacherHandoffs} />
+            <Route path="/teacher/messages" component={MessagesPage} />
             <Route path="/teacher/notifications" component={NotificationsPage} />
             <Route path="/teacher/me" component={TeacherMe} />
             <Route>{() => <Missing home="/teacher" />}</Route>

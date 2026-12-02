@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Bell, Bookmark, ClipboardList, Flag, Gift, Globe, HandHeart, Home, LogOut, type LucideIcon, Package, Plus,
-  ShieldCheck, User, Users, Inbox, Truck,
+  ShieldCheck, User, Users, Inbox, Truck, MessageSquare,
 } from 'lucide-react';
 import {
   getGetAuthSessionQueryKey, getGetNotificationsQueryKey, getGetSponsorshipsQueryKey,
@@ -28,6 +28,7 @@ function navFor(area: Area, pendingOffers: number): NavItem[] {
       { href: '/donor/saved', label: 'Saved', icon: Bookmark },
       { href: '/donor/goods', label: 'My goods', icon: Package },
       { href: '/donor/activity', label: 'Activity', icon: HandHeart },
+      { href: '/donor/messages', label: 'Messages', icon: MessageSquare },
       { href: '/donor/me', label: 'Me', icon: User },
     ];
   }
@@ -37,6 +38,7 @@ function navFor(area: Area, pendingOffers: number): NavItem[] {
       { href: '/teacher/requests', label: 'Requests', icon: ClipboardList },
       { href: '/teacher/offers', label: 'Offers', icon: Gift, badge: pendingOffers },
       { href: '/teacher/handoffs', label: 'Handoffs', icon: Truck },
+      { href: '/teacher/messages', label: 'Messages', icon: MessageSquare },
       { href: '/teacher/me', label: 'Me', icon: User },
     ];
   }

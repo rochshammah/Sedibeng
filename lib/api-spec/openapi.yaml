@@ -1054,6 +1054,22 @@ paths:
                   $ref: "#/components/schemas/FulfilmentOrder"
         "401":
           $ref: "#/components/responses/ApiError"
+  /v1/message-threads:
+    get:
+      operationId: getMessageThreads
+      tags: [giving]
+      summary: List handoff conversations visible to the signed-in account
+      responses:
+        "200":
+          description: Handoff conversations, newest activity first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MessageThread"
+        "401":
+          $ref: "#/components/responses/ApiError"
   /v1/orders/{id}/status:
     patch:
       operationId: updateOrderStatus
@@ -2903,6 +2919,34 @@ components:
           type: string
           format: date-time
       required: [id, body, senderLabel, createdAt]
+    MessageThread:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        requestTitle:
+          type: string
+        partnerName:
+          type: string
+        quantity:
+          type: integer
+        unit:
+          type: string
+        status:
+          type: string
+          enum: [AWAITING_TEACHER_APPROVAL, PREPARING, READY_FOR_HANDOFF, PARTIALLY_HANDED_OVER, HANDED_OVER, PARTIALLY_RECEIVED, RECEIVED, RESOLUTION_REQUIRED, FULFILLED, CANCELLED]
+        lastMessage:
+          anyOf:
+            - $ref: "#/components/schemas/HandoffMessage"
+            - type: "null"
+        lastActivityAt:
+          type: string
+          format: date-time
+      required: [orderId, requestId, requestTitle, partnerName, quantity, unit, status, lastMessage, lastActivityAt]
     Notification:
       type: object
       properties:

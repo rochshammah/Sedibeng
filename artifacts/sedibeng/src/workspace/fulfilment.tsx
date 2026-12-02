@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'wouter';
 import { ArrowUpRight, LockKeyhole, MessageCircle, PackageCheck } from 'lucide-react';
 import {
   Dialog,
@@ -11,7 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import {
   type FulfilmentOrder,
-  getGetNotificationsQueryKey, getGetOrderMessagesQueryKey, getGetOrdersQueryKey,
+  getGetMessageThreadsQueryKey, getGetNotificationsQueryKey, getGetOrderMessagesQueryKey, getGetOrdersQueryKey,
   useCreateOrderMessage, useGetOrderMessages, useUpdateOrderStatus,
 } from '@workspace/api-client-react';
 import { Feedback, StatusPill } from './ui';
@@ -138,6 +139,13 @@ export function FulfilmentOrderCard({ order, role, onChanged }: {
                 {conversationOpen && (
                   <HandoffConversation orderId={order.id} closed={closed} />
                 )}
+                <Link
+                  href={`${role === 'donor' ? '/donor' : '/teacher'}/messages?order=${order.id}`}
+                  className="ws-conversation-inbox-link"
+                  data-testid={`link-open-message-inbox-${order.id}`}
+                >
+                  Open this conversation in Messages
+                </Link>
               </DialogContent>
             </Dialog>
           </div>
@@ -147,7 +155,7 @@ export function FulfilmentOrderCard({ order, role, onChanged }: {
   );
 }
 
-function HandoffConversation({ orderId, closed }: { orderId: string; closed: boolean }) {
+export function HandoffConversation({ orderId, closed }: { orderId: string; closed: boolean }) {
   const client = useQueryClient();
   const messages = useGetOrderMessages(orderId, {
     query: {
@@ -172,6 +180,7 @@ function HandoffConversation({ orderId, closed }: { orderId: string; closed: boo
         setBody('');
         setSendSuccess('Message sent.');
         void client.invalidateQueries({ queryKey: getGetOrderMessagesQueryKey(orderId) });
+        void client.invalidateQueries({ queryKey: getGetMessageThreadsQueryKey() });
         void client.invalidateQueries({ queryKey: getGetNotificationsQueryKey() });
       },
       onError: setSendError,

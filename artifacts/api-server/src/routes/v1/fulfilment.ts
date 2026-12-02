@@ -14,6 +14,7 @@ import {
   orderEventsTable,
   ordersTable,
   requireDb,
+  schoolsTable,
   sponsorshipsTable,
   teacherProfilesTable,
   usersTable,
@@ -214,6 +215,139 @@ async function listOrdersFor(userId: string, role: WorkflowRole) {
   );
 }
 
+async function listMessageThreadsFor(userId: string, role: WorkflowRole) {
+  const database = requireDb();
+  const rowsQuery = database
+    .select({
+      orderId: ordersTable.id,
+      orderStatus: ordersTable.status,
+      orderUpdatedAt: ordersTable.updatedAt,
+      requestId: assistanceRequestsTable.id,
+      requestTitle: assistanceRequestsTable.title,
+      quantity: sponsorshipsTable.acceptedQuantity,
+      offeredQuantity: sponsorshipsTable.quantity,
+      unit: donorInventoryTable.unit,
+      requestUnit: assistanceRequestsTable.unit,
+      donorUserId: sponsorshipsTable.donorUserId,
+      donorName: usersTable.name,
+      schoolName: schoolsTable.name,
+    })
+    .from(ordersTable)
+    .innerJoin(sponsorshipsTable, eq(ordersTable.sponsorshipId, sponsorshipsTable.id))
+    .innerJoin(assistanceRequestsTable, eq(sponsorshipsTable.requestId, assistanceRequestsTable.id))
+    .innerJoin(usersTable, eq(usersTable.id, sponsorshipsTable.donorUserId))
+    .innerJoin(schoolsTable, eq(schoolsTable.id, assistanceRequestsTable.schoolId))
+    .leftJoin(
+      donorInventoryTable,
+      eq(donorInventoryTable.id, sponsorshipsTable.inventoryId),
+    )
+    .leftJoin(
+      teacherProfilesTable,
+      and(
+        eq(teacherProfilesTable.schoolId, assistanceRequestsTable.schoolId),
+        eq(teacherProfilesTable.userId, userId),
+      ),
+    );
+  const rows =
+    role === "DONOR"
+      ? await rowsQuery
+          .where(eq(sponsorshipsTable.donorUserId, userId))
+          .orderBy(desc(ordersTable.updatedAt))
+      : role === "TEACHER"
+        ? await rowsQuery
+            .where(eq(assistanceRequestsTable.teacherUserId, userId))
+            .orderBy(desc(ordersTable.updatedAt))
+        : await rowsQuery
+            .where(eq(teacherProfilesTable.userId, userId))
+            .orderBy(desc(ordersTable.updatedAt));
+  if (rows.length === 0) return [];
+
+  const orderIds = rows.map((row) => row.orderId);
+  const latestMessages = await database
+    .selectDistinctOn([handoffMessagesTable.orderId], {
+      orderId: handoffMessagesTable.orderId,
+      id: handoffMessagesTable.id,
+      body: handoffMessagesTable.body,
+      senderUserId: handoffMessagesTable.senderUserId,
+      createdAt: handoffMessagesTable.createdAt,
+    })
+    .from(handoffMessagesTable)
+    .where(inArray(handoffMessagesTable.orderId, orderIds))
+    .orderBy(
+      asc(handoffMessagesTable.orderId),
+      desc(handoffMessagesTable.createdAt),
+    );
+  const messageByOrder = new Map(
+    latestMessages.map((message) => [message.orderId, message]),
+  );
+
+  const cancelledWithoutMessages = rows
+    .filter(
+      (row) =>
+        row.orderStatus === "CANCELLED" && !messageByOrder.has(row.orderId),
+    )
+    .map((row) => row.orderId);
+  const readyEvents =
+    cancelledWithoutMessages.length > 0
+      ? await database
+          .select({ orderId: orderEventsTable.orderId })
+          .from(orderEventsTable)
+          .where(
+            and(
+              inArray(orderEventsTable.orderId, cancelledWithoutMessages),
+              eq(orderEventsTable.eventType, "GOODS_READY"),
+            ),
+          )
+      : [];
+  const readyOrderIds = new Set(readyEvents.map((event) => event.orderId));
+  const messagingStatuses = new Set([
+    "READY_FOR_HANDOFF",
+    "HANDED_OVER",
+    "PARTIALLY_HANDED_OVER",
+    "PARTIALLY_RECEIVED",
+    "RECEIVED",
+    "RESOLUTION_REQUIRED",
+    "FULFILLED",
+  ]);
+
+  return Contract.GetMessageThreadsResponse.parse(
+    rows
+      .filter(
+        (row) =>
+          messagingStatuses.has(row.orderStatus) ||
+          (row.orderStatus === "CANCELLED" &&
+            (messageByOrder.has(row.orderId) || readyOrderIds.has(row.orderId))),
+      )
+      .map((row) => {
+        const message = messageByOrder.get(row.orderId);
+        return {
+          orderId: row.orderId,
+          requestId: row.requestId,
+          requestTitle: row.requestTitle,
+          partnerName: role === "DONOR" ? row.schoolName : row.donorName,
+          quantity: row.quantity ?? row.offeredQuantity,
+          unit: row.unit ?? row.requestUnit,
+          status: row.orderStatus,
+          lastMessage: message
+            ? {
+                id: message.id,
+                body: message.body,
+                senderLabel:
+                  message.senderUserId === row.donorUserId ? "Donor" : "School",
+                createdAt: message.createdAt.toISOString(),
+              }
+            : null,
+          lastActivityAt: (message?.createdAt ?? row.orderUpdatedAt).toISOString(),
+        };
+      })
+      .sort(
+        (left, right) =>
+          new Date(right.lastActivityAt).getTime() -
+          new Date(left.lastActivityAt).getTime(),
+      ),
+  );
+}
+
 router.get(
   "/orders",
   requireAuth,
@@ -223,6 +357,21 @@ router.get(
       await listOrdersFor(
         request.authUser!.id,
         request.authUser!.role as WorkflowRole,
+      ),
+    );
+  },
+);
+
+router.get(
+  "/message-threads",
+  requireAuth,
+  requireRole("DONOR", "TEACHER", "SCHOOL_REPRESENTATIVE"),
+  async (request, response): Promise<void> => {
+    const actor = request.authUser!;
+    response.json(
+      await listMessageThreadsFor(
+        actor.id,
+        actor.role as WorkflowRole,
       ),
     );
   },
@@ -475,7 +624,7 @@ router.post(
           ? [record.teacherUserId, ...targets.map(({ id }) => id)]
           : [record.donorUserId],
       );
-      const path = actorRole === "DONOR" ? "/teacher/handoffs" : "/donor/activity";
+      const path = actorRole === "DONOR" ? "/teacher/messages" : "/donor/messages";
       for (const recipientId of recipientIds) {
         if (recipientId === actor.id) continue;
         await tx

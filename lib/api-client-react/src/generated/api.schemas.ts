@@ -1239,6 +1239,34 @@ export interface HandoffMessage {
   createdAt: string;
 }
 
+export type MessageThreadStatus = typeof MessageThreadStatus[keyof typeof MessageThreadStatus];
+
+
+export const MessageThreadStatus = {
+  AWAITING_TEACHER_APPROVAL: 'AWAITING_TEACHER_APPROVAL',
+  PREPARING: 'PREPARING',
+  READY_FOR_HANDOFF: 'READY_FOR_HANDOFF',
+  PARTIALLY_HANDED_OVER: 'PARTIALLY_HANDED_OVER',
+  HANDED_OVER: 'HANDED_OVER',
+  PARTIALLY_RECEIVED: 'PARTIALLY_RECEIVED',
+  RECEIVED: 'RECEIVED',
+  RESOLUTION_REQUIRED: 'RESOLUTION_REQUIRED',
+  FULFILLED: 'FULFILLED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export interface MessageThread {
+  orderId: string;
+  requestId: string;
+  requestTitle: string;
+  partnerName: string;
+  quantity: number;
+  unit: string;
+  status: MessageThreadStatus;
+  lastMessage: HandoffMessage | null;
+  lastActivityAt: string;
+}
+
 export interface Notification {
   id: string;
   type: string;
