@@ -1,0 +1,240 @@
+:root {
+  --ws-bg: #f3f1ea;
+  --ws-card: #fff;
+  --ws-ink: #1f2d27;
+  --ws-muted: #66746d;
+  --ws-line: #e6e3d9;
+  --ws-brand: #2f6b57;
+  --ws-brand-dark: #245443;
+  --ws-soft: #e6f0ea;
+  --ws-warn-bg: #fdf1d8;
+}
+
+.mock-chat-stage,
+.mock-chat-stage *,
+.mock-chat-stage *::before,
+.mock-chat-stage *::after {
+  box-sizing: border-box;
+}
+
+.mock-chat-stage {
+  min-height: 100%;
+  padding: 22px;
+  color: var(--ws-ink);
+  background: var(--ws-bg);
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mock-chat-stage h2,
+.mock-chat-stage h4,
+.mock-chat-stage p {
+  margin: 0;
+}
+
+.mock-chat-card {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 18px;
+  border: 1px solid var(--ws-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(31, 45, 39, 0.06);
+}
+
+.mock-chat-card-head {
+  margin-bottom: 12px;
+}
+
+.mock-chat-card-head h2 {
+  font-size: 17px;
+}
+
+.mock-chat-card-head p {
+  margin-top: 3px;
+  color: var(--ws-muted);
+  font-size: 12px;
+}
+
+.ws-conversation {
+  border-top: 1px solid var(--ws-line);
+  padding-top: 16px;
+}
+
+.ws-conversation-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ws-conversation-icon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--ws-brand);
+  background: var(--ws-soft);
+}
+
+.ws-conversation-head > div {
+  flex: 1;
+}
+
+.ws-conversation-head h4 {
+  font-size: 15px;
+}
+
+.ws-conversation-head p {
+  color: var(--ws-muted);
+  font-size: 12px;
+}
+
+.ws-live-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ws-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ws-live-label i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4a9a71;
+}
+
+.ws-privacy-reminder {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: #665832;
+  background: #f7f4e9;
+}
+
+.ws-privacy-reminder p {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ws-message-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 300px;
+  max-height: 390px;
+  overflow: auto;
+  padding: 8px 2px;
+}
+
+.ws-message {
+  align-self: flex-start;
+  width: min(88%, 520px);
+  padding: 10px 12px;
+  border: 1px solid var(--ws-line);
+  border-radius: 13px 13px 13px 4px;
+  background: #fff;
+}
+
+.ws-message-school {
+  align-self: flex-end;
+  border-color: #dce8dd;
+  border-radius: 13px 13px 4px 13px;
+  background: #f0f6f0;
+}
+
+.ws-message > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ws-message strong {
+  color: var(--ws-brand-dark);
+  font-size: 12px;
+}
+
+.ws-message time {
+  color: var(--ws-muted);
+  font-size: 10px;
+}
+
+.ws-message > p {
+  margin-top: 5px;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ws-message-form {
+  display: grid;
+  gap: 7px;
+  border-top: 1px solid var(--ws-line);
+  padding-top: 12px;
+}
+
+.ws-message-form label {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.ws-input {
+  width: 100%;
+  min-height: 65px;
+  padding: 10px 13px;
+  border: 1px solid #d5d2c6;
+  border-radius: 12px;
+  color: var(--ws-ink);
+  background: #fff;
+  font: inherit;
+  resize: vertical;
+}
+
+.ws-message-form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ws-muted);
+  font-size: 11px;
+}
+
+.ws-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  color: #fff;
+  background: var(--ws-brand);
+  font: 700 13px "DM Sans", system-ui, sans-serif;
+}
+
+@media (max-width: 540px) {
+  .mock-chat-stage {
+    padding: 12px;
+  }
+
+  .mock-chat-card {
+    padding: 14px;
+  }
+
+  .ws-live-label {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .ws-message {
+    width: 94%;
+  }
+}

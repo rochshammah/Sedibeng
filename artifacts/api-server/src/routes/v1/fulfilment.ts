@@ -334,6 +334,7 @@ async function listMessageThreadsFor(userId: string, role: WorkflowRole) {
                 body: message.body,
                 senderLabel:
                   message.senderUserId === row.donorUserId ? "Donor" : "School",
+                isMine: message.senderUserId === userId,
                 createdAt: message.createdAt.toISOString(),
               }
             : null,
@@ -473,6 +474,7 @@ router.get(
             id: message.id,
             body: message.body,
             senderLabel: message.senderUserId === record.donorUserId ? "Donor" : "School",
+            isMine: message.senderUserId === actor.id,
             createdAt: message.createdAt.toISOString(),
           })),
       ),
@@ -653,6 +655,7 @@ router.post(
         id: result.message.id,
         body: result.message.body,
         senderLabel: result.message.senderUserId === result.donorUserId ? "Donor" : "School",
+        isMine: result.message.senderUserId === actor.id,
         createdAt: result.message.createdAt.toISOString(),
       }),
     );

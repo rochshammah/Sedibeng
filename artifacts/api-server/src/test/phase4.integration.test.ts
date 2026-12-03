@@ -592,13 +592,19 @@ suite("Phase 4: goods, locations and discovery", () => {
       assert.ok(donorThread.lastMessage);
       assert.equal(donorThread.lastMessage.body, "I can bring the goods on Friday.");
       assert.equal(donorThread.lastMessage.senderLabel, "Donor");
+      assert.equal(donorThread.lastMessage.isMine, true);
 
       const teacherThreads = (await as.tG("GET", "/message-threads")).json as Json[];
       const teacherThread = teacherThreads.find((thread) => thread.orderId === order.id);
       assert.ok(teacherThread);
       assert.ok(teacherThread.lastMessage);
       assert.equal(teacherThread.lastMessage.body, "I can bring the goods on Friday.");
+      assert.equal(teacherThread.lastMessage.isMine, false);
       assert.equal(teacherThread.partnerName, "Test donor1");
+      const donorMessages = (await as.donor1("GET", `/orders/${order.id}/messages`)).json as Json[];
+      const teacherMessages = (await as.tG("GET", `/orders/${order.id}/messages`)).json as Json[];
+      assert.equal(donorMessages.at(-1)?.isMine, true);
+      assert.equal(teacherMessages.at(-1)?.isMine, false);
       assert.ok(
         !((await as.donor2("GET", "/message-threads")).json as Json[]).some(
           (thread) => thread.orderId === order.id,
@@ -618,6 +624,13 @@ suite("Phase 4: goods, locations and discovery", () => {
         ),
         "new-message notifications open the matching inbox thread",
       );
+      const readResult = await as.tG("PATCH", `/notifications/order/${order.id}/read`);
+      assert.equal(readResult.status, 200, readResult.text);
+      assert.equal((readResult.json as Json).markedRead, 1);
+      const noticesAfterRead = (await as.tG("GET", "/notifications")).json as Json[];
+      assert.ok(noticesAfterRead.some((notice) =>
+        notice.targetPath === `/teacher/messages?order=${order.id}` && notice.readAt !== null,
+      ));
     });
 
     it("tracks partial handoffs and receipts, protects school notes, and closes only after distribution", async () => {

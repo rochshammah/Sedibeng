@@ -89,6 +89,15 @@ describe("API authentication boundaries", () => {
       (await fetch(`${baseUrl}/api/v1/orders/00000000-0000-4000-8000-000000000000/messages`)).status,
       401,
     );
+    assert.equal(
+      (
+        await apiRequest(
+          "/api/v1/notifications/order/00000000-0000-4000-8000-000000000000/read",
+          { method: "PATCH" },
+        )
+      ).status,
+      401,
+    );
     const update = await apiRequest(
       "/api/v1/orders/00000000-0000-4000-8000-000000000000/status",
       { method: "PATCH", headers: { "content-type": "application/json" }, body: "{}" },

@@ -1171,6 +1171,30 @@ paths:
                   $ref: "#/components/schemas/Notification"
         "401":
           $ref: "#/components/responses/ApiError"
+  /v1/notifications/order/{id}/read:
+    patch:
+      operationId: markOrderMessageNotificationsRead
+      tags: [notifications]
+      summary: Mark the signed-in account's messages for an order as read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: Number of unread message notifications marked as read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                    format: uuid
+                  markedRead:
+                    type: integer
+                    minimum: 0
+                required: [orderId, markedRead]
+        "401":
+          $ref: "#/components/responses/ApiError"
   /v1/notifications/{id}/read:
     patch:
       operationId: markNotificationRead
@@ -2915,10 +2939,13 @@ components:
         senderLabel:
           type: string
           enum: [Donor, School]
+        isMine:
+          type: boolean
+          description: Whether the signed-in participant sent this message.
         createdAt:
           type: string
           format: date-time
-      required: [id, body, senderLabel, createdAt]
+      required: [id, body, senderLabel, isMine, createdAt]
     MessageThread:
       type: object
       properties:

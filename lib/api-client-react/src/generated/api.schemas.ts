@@ -1236,6 +1236,8 @@ export interface HandoffMessage {
   id: string;
   body: string;
   senderLabel: HandoffMessageSenderLabel;
+  /** Whether the signed-in participant sent this message. */
+  isMine: boolean;
   createdAt: string;
 }
 
@@ -1504,6 +1506,12 @@ export const GetGoodsCategoryGroup = {
   LEARNING_MATERIALS: 'LEARNING_MATERIALS',
   OTHER: 'OTHER',
 } as const;
+
+export type MarkOrderMessageNotificationsRead200 = {
+  orderId: string;
+  /** @minimum 0 */
+  markedRead: number;
+};
 
 export type ListVerificationQueueParams = {
 scope?: ListVerificationQueueScope;

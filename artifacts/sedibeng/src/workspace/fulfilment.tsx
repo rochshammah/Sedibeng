@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { ArrowUpRight, LockKeyhole, MessageCircle, PackageCheck } from 'lucide-react';
@@ -13,7 +13,7 @@ import {
 import {
   type FulfilmentOrder,
   getGetMessageThreadsQueryKey, getGetNotificationsQueryKey, getGetOrderMessagesQueryKey, getGetOrdersQueryKey,
-  useCreateOrderMessage, useGetOrderMessages, useUpdateOrderStatus,
+  useCreateOrderMessage, useGetOrderMessages, useMarkOrderMessageNotificationsRead, useUpdateOrderStatus,
 } from '@workspace/api-client-react';
 import { Feedback, StatusPill } from './ui';
 
@@ -166,9 +166,29 @@ export function HandoffConversation({ orderId, closed }: { orderId: string; clos
     },
   });
   const create = useCreateOrderMessage();
+  const markMessagesRead = useMarkOrderMessageNotificationsRead();
   const [body, setBody] = useState('');
   const [sendError, setSendError] = useState<unknown>();
   const [sendSuccess, setSendSuccess] = useState('');
+  const markedConversationMessage = useRef<string | null>(null);
+  const pendingConversationMessage = useRef<string | null>(null);
+  const latestMessage = messages.data?.[messages.data.length - 1];
+  useEffect(() => {
+    if (!latestMessage) return;
+    const key = `${orderId}:${latestMessage.id}`;
+    if (markedConversationMessage.current === key || pendingConversationMessage.current === key) return;
+    pendingConversationMessage.current = key;
+    markMessagesRead.mutate({ id: orderId }, {
+      onSuccess: () => {
+        markedConversationMessage.current = key;
+        pendingConversationMessage.current = null;
+        void client.invalidateQueries({ queryKey: getGetNotificationsQueryKey() });
+      },
+      onError: () => {
+        pendingConversationMessage.current = null;
+      },
+    });
+  }, [client, latestMessage?.id, markMessagesRead, orderId]);
   const send = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const text = body.trim();
@@ -199,8 +219,8 @@ export function HandoffConversation({ orderId, closed }: { orderId: string; clos
         {messages.isLoading ? <div className="ws-skel" aria-label="Loading messages"><div className="ws-skel-line w60"/><div className="ws-skel-line w80"/></div>
           : messages.isError ? <div className="ws-message-error" role="alert"><p>Messages could not be loaded.</p><button className="ws-link-btn" onClick={() => void messages.refetch()}>Try again</button></div>
           : messages.data?.length ? messages.data.map((message) => (
-            <article className={`ws-message ws-message-${message.senderLabel.toLowerCase()}`} key={message.id}>
-              <div><strong>{message.senderLabel}</strong><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString()}</time></div>
+            <article className={`ws-message ${message.isMine ? 'ws-message-mine' : 'ws-message-theirs'}`} key={message.id}>
+              <div><strong>{message.isMine ? `You · ${message.senderLabel}` : message.senderLabel}</strong><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString()}</time></div>
               <p>{message.body}</p>
             </article>
           )) : <p className="ws-message-empty">No messages yet. Use this space to agree on a practical handoff.</p>}

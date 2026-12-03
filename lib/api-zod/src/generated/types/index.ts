@@ -74,6 +74,7 @@ export * from './listVerificationQueueScope';
 export * from './locationInput';
 export * from './locationOption';
 export * from './loginRequest';
+export * from './markOrderMessageNotificationsRead200';
 export * from './messageThread';
 export * from './messageThreadStatus';
 export * from './notification';

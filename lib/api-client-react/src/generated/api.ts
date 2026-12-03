@@ -63,6 +63,7 @@ import type {
   LocationInput,
   LocationOption,
   LoginRequest,
+  MarkOrderMessageNotificationsRead200,
   MessageThread,
   Notification,
   OrderStatusUpdate,
@@ -5421,6 +5422,80 @@ export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotific
 
 
 
+
+export const getMarkOrderMessageNotificationsReadUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/notifications/order/${id}/read`
+}
+
+/**
+ * @summary Mark the signed-in account's messages for an order as read
+ */
+export const markOrderMessageNotificationsRead = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<MarkOrderMessageNotificationsRead200> => {
+
+  return customFetch<MarkOrderMessageNotificationsRead200>(getMarkOrderMessageNotificationsReadUrl(id),
+  {
+    ...options,
+    method: 'PATCH'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkOrderMessageNotificationsReadMutationKey = () => ['markOrderMessageNotificationsRead'] as const;
+
+export const getMarkOrderMessageNotificationsReadMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markOrderMessageNotificationsRead>>, TError,MarkOrderMessageNotificationsReadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markOrderMessageNotificationsRead>>, TError,MarkOrderMessageNotificationsReadMutationVariables, TContext> => {
+
+const mutationKey = getMarkOrderMessageNotificationsReadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markOrderMessageNotificationsRead>>, MarkOrderMessageNotificationsReadMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  markOrderMessageNotificationsRead(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkOrderMessageNotificationsReadMutationResult = NonNullable<Awaited<ReturnType<typeof markOrderMessageNotificationsRead>>>
+
+    export type MarkOrderMessageNotificationsReadMutationError = ErrorType<ApiErrorResponse>
+    export type MarkOrderMessageNotificationsReadMutationVariables = {id: string}
+
+    /**
+ * @summary Mark the signed-in account's messages for an order as read
+ */
+export const useMarkOrderMessageNotificationsRead = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markOrderMessageNotificationsRead>>, TError,MarkOrderMessageNotificationsReadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markOrderMessageNotificationsRead>>,
+        TError,
+        MarkOrderMessageNotificationsReadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkOrderMessageNotificationsReadMutationOptions(options), queryClient);
+    }
 
 export const getMarkNotificationReadUrl = (id: string,) => {
 

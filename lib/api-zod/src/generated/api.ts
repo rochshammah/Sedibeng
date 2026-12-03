@@ -1495,6 +1495,7 @@ export const GetMessageThreadsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "body": zod.string(),
   "senderLabel": zod.enum(['Donor', 'School']),
+  "isMine": zod.boolean().describe('Whether the signed-in participant sent this message.'),
   "createdAt": zod.coerce.date()
 }),zod.null()]),
   "lastActivityAt": zod.coerce.date()
@@ -1576,6 +1577,7 @@ export const GetOrderMessagesResponseItem = zod.object({
   "id": zod.string().uuid(),
   "body": zod.string(),
   "senderLabel": zod.enum(['Donor', 'School']),
+  "isMine": zod.boolean().describe('Whether the signed-in participant sent this message.'),
   "createdAt": zod.coerce.date()
 })
 export const GetOrderMessagesResponse = zod.array(GetOrderMessagesResponseItem)
@@ -1601,6 +1603,7 @@ export const CreateOrderMessageResponse = zod.object({
   "id": zod.string().uuid(),
   "body": zod.string(),
   "senderLabel": zod.enum(['Donor', 'School']),
+  "isMine": zod.boolean().describe('Whether the signed-in participant sent this message.'),
   "createdAt": zod.coerce.date()
 })
 
@@ -1618,6 +1621,23 @@ export const GetNotificationsResponseItem = zod.object({
   "createdAt": zod.coerce.date()
 })
 export const GetNotificationsResponse = zod.array(GetNotificationsResponseItem)
+
+
+/**
+ * @summary Mark the signed-in account's messages for an order as read
+ */
+export const MarkOrderMessageNotificationsReadParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const markOrderMessageNotificationsReadResponseMarkedReadMin = 0;
+
+
+
+export const MarkOrderMessageNotificationsReadResponse = zod.object({
+  "orderId": zod.string().uuid(),
+  "markedRead": zod.number().int().min(markOrderMessageNotificationsReadResponseMarkedReadMin)
+})
 
 
 /**

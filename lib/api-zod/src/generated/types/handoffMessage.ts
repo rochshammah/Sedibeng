@@ -11,5 +11,7 @@ export interface HandoffMessage {
   id: string;
   body: string;
   senderLabel: HandoffMessageSenderLabel;
+  /** Whether the signed-in participant sent this message. */
+  isMine: boolean;
   createdAt: Date;
 }

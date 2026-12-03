@@ -19,16 +19,16 @@ export type Area = 'DONOR' | 'TEACHER' | 'ADMIN';
 
 export const homePath: Record<Area, string> = { DONOR: '/donor', TEACHER: '/teacher', ADMIN: '/admin' };
 
-type NavItem = { href: string; label: string; icon: LucideIcon; badge?: number; match?: (path: string) => boolean };
+type NavItem = { href: string; label: string; icon: LucideIcon; badge?: number; pulse?: boolean; match?: (path: string) => boolean };
 
-function navFor(area: Area, pendingOffers: number): NavItem[] {
+function navFor(area: Area, pendingOffers: number, unreadMessages: number): NavItem[] {
   if (area === 'DONOR') {
     return [
       { href: '/donor', label: 'Home', icon: Home, match: (p) => p === '/donor' || p.startsWith('/donor/request') },
       { href: '/donor/saved', label: 'Saved', icon: Bookmark },
       { href: '/donor/goods', label: 'My goods', icon: Package },
       { href: '/donor/activity', label: 'Activity', icon: HandHeart },
-      { href: '/donor/messages', label: 'Messages', icon: MessageSquare },
+      { href: '/donor/messages', label: 'Messages', icon: MessageSquare, badge: unreadMessages, pulse: unreadMessages > 0 },
       { href: '/donor/me', label: 'Me', icon: User },
     ];
   }
@@ -38,7 +38,7 @@ function navFor(area: Area, pendingOffers: number): NavItem[] {
       { href: '/teacher/requests', label: 'Requests', icon: ClipboardList },
       { href: '/teacher/offers', label: 'Offers', icon: Gift, badge: pendingOffers },
       { href: '/teacher/handoffs', label: 'Handoffs', icon: Truck },
-      { href: '/teacher/messages', label: 'Messages', icon: MessageSquare },
+      { href: '/teacher/messages', label: 'Messages', icon: MessageSquare, badge: unreadMessages, pulse: unreadMessages > 0 },
       { href: '/teacher/me', label: 'Me', icon: User },
     ];
   }
@@ -76,11 +76,12 @@ export function AppShell({ area, children }: { area: Area; children: ReactNode }
   const logout = useLogout();
   const user = session.data?.user;
 
-  const notifications = useGetNotifications({ query: { queryKey: getGetNotificationsQueryKey(), refetchInterval: 60_000 } });
+  const notifications = useGetNotifications({ query: { queryKey: getGetNotificationsQueryKey(), refetchInterval: 15_000 } });
   const offers = useGetSponsorships({ query: { queryKey: getGetSponsorshipsQueryKey(), enabled: area === 'TEACHER', refetchInterval: 60_000 } });
   const unread = (notifications.data ?? []).filter((item) => !item.readAt).length;
+  const unreadMessages = (notifications.data ?? []).filter((item) => item.type === 'ORDER_MESSAGE' && !item.readAt).length;
   const pendingOffers = (offers.data ?? []).filter((item) => item.status === 'PENDING_TEACHER_REVIEW').length;
-  const nav = navFor(area, pendingOffers);
+  const nav = navFor(area, pendingOffers, unreadMessages);
   const home = homePath[area];
   const isActive = (item: NavItem) => (item.match ? item.match(path) : path.startsWith(item.href));
 
@@ -111,8 +112,8 @@ export function AppShell({ area, children }: { area: Area; children: ReactNode }
         <aside className="ws-side" aria-label="Sections">
           <nav>
             {nav.map((item) => (
-              <Link key={item.href} href={item.href} className={isActive(item) ? 'is-active' : ''} aria-current={isActive(item) ? 'page' : undefined}>
-                <item.icon size={19} /><span>{item.label}</span>{!!item.badge && <i className="ws-count">{item.badge}</i>}
+              <Link key={item.href} href={item.href} className={isActive(item) ? 'is-active' : ''} aria-current={isActive(item) ? 'page' : undefined} aria-label={item.pulse ? `${item.label}, ${item.badge} unread messages` : undefined} data-testid={item.label === 'Messages' ? 'link-nav-messages-desktop' : undefined}>
+                <item.icon size={19} /><span>{item.label}</span>{!!item.badge && <i className={`ws-count${item.pulse ? ' ws-unread-pulse' : ''}`}>{item.badge > 9 ? '9+' : item.badge}</i>}
               </Link>
             ))}
           </nav>
@@ -123,8 +124,8 @@ export function AppShell({ area, children }: { area: Area; children: ReactNode }
 
       <nav className="ws-tabs" aria-label="Sections">
         {nav.map((item) => (
-          <Link key={item.href} href={item.href} className={isActive(item) ? 'is-active' : ''} aria-current={isActive(item) ? 'page' : undefined}>
-            <span className="ws-tab-icon"><item.icon size={22} />{!!item.badge && <i className="ws-dot">{item.badge}</i>}</span>
+          <Link key={item.href} href={item.href} className={isActive(item) ? 'is-active' : ''} aria-current={isActive(item) ? 'page' : undefined} aria-label={item.pulse ? `${item.label}, ${item.badge} unread messages` : undefined} data-testid={item.label === 'Messages' ? 'link-nav-messages-mobile' : undefined}>
+            <span className="ws-tab-icon"><item.icon size={22} />{!!item.badge && <i className={`ws-dot${item.pulse ? ' ws-unread-pulse' : ''}`}>{item.badge > 9 ? '9+' : item.badge}</i>}</span>
             <span>{item.label}</span>
           </Link>
         ))}

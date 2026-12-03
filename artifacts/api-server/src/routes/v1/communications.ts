@@ -1,6 +1,6 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import * as Contract from "@workspace/api-zod";
 import {
   assistanceRequestsTable,
@@ -47,6 +47,48 @@ router.get("/notifications", requireAuth, async (request, response) => {
     ),
   );
 });
+
+router.patch(
+  "/notifications/order/:id/read",
+  requireAuth,
+  async (request, response) => {
+    const params = Contract.MarkOrderMessageNotificationsReadParams.safeParse(
+      request.params,
+    );
+    if (!params.success) {
+      response.status(400).json({ error: "The order id is not valid." });
+      return;
+    }
+    const orderId = params.data.id;
+    const updated = await requireDb()
+      .update(notificationsTable)
+      .set({ readAt: new Date() })
+      .where(
+        and(
+          eq(notificationsTable.userId, request.authUser!.id),
+          eq(notificationsTable.type, "ORDER_MESSAGE"),
+          isNull(notificationsTable.readAt),
+          or(
+            eq(
+              notificationsTable.targetPath,
+              `/teacher/messages?order=${orderId}`,
+            ),
+            eq(
+              notificationsTable.targetPath,
+              `/donor/messages?order=${orderId}`,
+            ),
+          ),
+        ),
+      )
+      .returning({ id: notificationsTable.id });
+    response.json(
+      Contract.MarkOrderMessageNotificationsReadResponse.parse({
+        orderId,
+        markedRead: updated.length,
+      }),
+    );
+  },
+);
 
 router.patch(
   "/notifications/:id/read",

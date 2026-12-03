@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { ShieldCheck } from 'lucide-react';
 import {
   getGetMyVerificationQueryKey, getGetNotificationsQueryKey,
@@ -36,16 +36,23 @@ export function VerificationCard({ kind }: { kind: 'donor' | 'teacher' }) {
 
 export function NotificationsPage() {
   const client = useQueryClient();
+  const [path] = useLocation();
   const notifications = useGetNotifications();
   const mark = useMarkNotificationRead();
+  const unreadMessages = (notifications.data ?? []).filter((notification) => notification.type === 'ORDER_MESSAGE' && !notification.readAt).length;
+  const messagesHref = path.startsWith('/donor') ? '/donor/messages' : '/teacher/messages';
   return (
     <div className="ws-col ws-col-wide">
-      <PageHeader title="Notifications" subtitle="Updates about your offers, requests and account." />
+      <PageHeader title="Notifications" subtitle="New handoff messages and updates about your offers, requests and account." />
       <Card>
         {notifications.isError && <ErrorState onRetry={() => void notifications.refetch()} />}
+        {unreadMessages > 0 && <div className="ws-unread-message-banner" role="status">
+          <div><strong>{unreadMessages} new handoff {unreadMessages === 1 ? 'message' : 'messages'}</strong><p>Open your inbox to catch up on the conversation.</p></div>
+          <Link className="ws-btn ws-btn-primary ws-btn-sm" href={messagesHref}>Open Messages</Link>
+        </div>}
         <ListRows empty={notifications.isLoading ? 'Loading…' : 'You’re all caught up 🌱'}
           items={(notifications.data ?? []).map((n) => ({
-            id: n.id, title: n.title, detail: n.body, status: n.readAt ? 'Read' : 'New',
+            id: n.id, title: n.title, detail: n.body, status: n.readAt ? 'Read' : n.type === 'ORDER_MESSAGE' ? 'New message' : 'New',
             right: <>
               {n.targetPath && <Link className="ws-btn ws-btn-soft ws-btn-sm" href={n.targetPath}>Open</Link>}
               {!n.readAt && <button className="ws-btn ws-btn-ghost ws-btn-sm" onClick={() => mark.mutate({ id: n.id }, { onSuccess: () => void client.invalidateQueries({ queryKey: getGetNotificationsQueryKey() }) })} data-testid={`button-read-notification-${n.id}`}>Mark read</button>}
