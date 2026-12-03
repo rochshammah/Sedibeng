@@ -859,13 +859,38 @@ suite("Phase 4: goods, locations and discovery", () => {
         const payload = body("bypass");
         const created = await anon("POST", "/auth/register/donor", { json: payload });
         assert.equal(created.status, 201, created.text);
-        assert.match(created.json.message, /sign in now/i);
+        assert.match(created.json.message, /donor verification/i);
         const [user] = await db.select().from(tables.usersTable).where(orm.eq(tables.usersTable.email, payload.email.toLowerCase()));
         assert.equal(user.status, "ACTIVE");
         assert.ok(user.emailVerifiedAt);
+        const donor = await makeClient(user.id);
+        const beforeVerification = await donor("GET", "/verification");
+        assert.deepEqual(beforeVerification.json, [], "email signup does not create or approve donor verification");
+        const submitted = await donor("POST", "/verification", { json: { note: "I am donating as an individual." } });
+        assert.equal(submitted.status, 201, submitted.text);
+        assert.equal(submitted.json.status, "PENDING");
+        assert.equal(submitted.json.applicantNote, "I am donating as an individual.");
+        const draft = await donor("POST", "/inventory", { json: goods(ids.gaborone) });
+        assert.equal(draft.status, 201, draft.text);
+        assert.equal(draft.json.status, "DRAFT", "email bypass must not enable donor goods");
         const login = await anon("POST", "/auth/login", { json: { email: payload.email, password: payload.password } });
         assert.equal(login.status, 200, login.text);
       } finally { delete process.env.ALLOW_UNVERIFIED_EMAIL_SIGNUP; }
+    });
+    it("lets donors complete a blank pending request left by older signup code", async () => {
+      await makeUser("legacyDonor", "DONOR", { verified: false });
+      const [legacy] = await db.insert(tables.verificationRecordsTable).values({
+        userId: ids.legacyDonor,
+        type: "DONOR",
+        status: "PENDING",
+      }).returning();
+      const submitted = await as.legacyDonor("POST", "/verification", { json: { note: "I am donating through my organisation." } });
+      assert.equal(submitted.status, 201, submitted.text);
+      assert.equal(submitted.json.id, legacy.id, "the old blank request is reused");
+      assert.equal(submitted.json.status, "PENDING");
+      assert.equal(submitted.json.applicantNote, "I am donating through my organisation.");
+      const records = await db.select().from(tables.verificationRecordsTable).where(orm.eq(tables.verificationRecordsTable.userId, ids.legacyDonor));
+      assert.equal(records.length, 1, "completing the request does not create a duplicate");
     });
     it("switches itself off as soon as email is configured", async () => {
       const { unverifiedSignupAllowed } = await import("../lib/email");

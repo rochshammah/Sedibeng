@@ -230,15 +230,8 @@ async function registerAccount(
       });
     }
 
-    // Donors start a single verification request. Teachers verify in two stages
-    // (identity, then professional) which they submit later with documents.
-    if (role === "DONOR") {
-      await tx.insert(verificationRecordsTable).values({
-        userId: createdUser.id,
-        type: "DONOR",
-        status: "PENDING",
-      });
-    }
+    // Donor verification is submitted after sign-in. The email testing bypass
+    // only satisfies the email gate; it must not start or approve donor review.
     if (!skipEmail) {
       await tx.insert(emailVerificationTokensTable).values({
         userId: createdUser.id,
@@ -272,7 +265,9 @@ async function registerAccount(
 
   const result = {
     message: skipEmail
-      ? "Your account is ready. You can sign in now."
+      ? role === "DONOR"
+        ? "Email confirmation was skipped for testing. Sign in to submit your donor verification."
+        : "Email confirmation was skipped for testing. Sign in to complete teacher verification."
       : "Check your email to verify your account.",
   };
   const contract =

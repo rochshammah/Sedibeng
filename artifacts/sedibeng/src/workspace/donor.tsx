@@ -72,7 +72,7 @@ export function DonorHome() {
         </section>
 
         {!verifyLoading && !verified && (
-          <Notice tone="warn"><ShieldCheck size={16} /> Your account is waiting for verification, so you can browse and save but not offer yet. <Link href="/donor/me">See status</Link></Notice>
+          <Notice tone="warn"><ShieldCheck size={16} /> Donor verification is still pending. You can browse and save, but you can’t offer yet. <Link href="/donor/me">See status</Link></Notice>
         )}
 
         <div className="ws-filters">
@@ -234,7 +234,7 @@ export function DonorGoods() {
   return (
     <div className="ws-col ws-col-wide">
       <PageHeader title="My goods" subtitle="What you have available to give." action={!showForm && <button className="ws-btn ws-btn-primary" onClick={() => { setFeedback({}); setShowForm(true); }} data-testid="button-add-goods"><Plus size={16} />Add goods</button>} />
-      {!verifyLoading && !verified && <Notice tone="warn"><ShieldCheck size={16} /> Your goods are saved, but teachers only see them once your account is verified. <Link href="/donor/me">See status</Link></Notice>}
+      {!verifyLoading && !verified && <Notice tone="warn"><ShieldCheck size={16} /> Your goods are saved as drafts until donor verification is approved. Teachers won’t see them before then. <Link href="/donor/me">See status</Link></Notice>}
       <Feedback error={feedback.error} success={feedback.ok} />
 
       {showForm && (
@@ -341,7 +341,7 @@ export function DonorMe() {
       <Card>
         <div className="ws-profile">
           <Avatar name={user?.name || 'Sedibeng'} size={64} />
-          <div><h2>{user?.name}</h2><p className="ws-muted">{user?.email}</p><p className="ws-muted">{user?.emailVerifiedAt ? '✓ Email verified' : 'Email not verified yet'}</p></div>
+          <div><h2>{user?.name}</h2><p className="ws-muted">{user?.email}</p><p className="ws-muted">Email confirmation and donor verification are separate checks.</p></div>
         </div>
       </Card>
       <VerificationCard kind="donor" />

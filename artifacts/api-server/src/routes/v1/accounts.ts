@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { and, desc, eq, ilike, or } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import * as Contract from "@workspace/api-zod";
 import {
   auditLogsTable,
@@ -158,9 +158,17 @@ router.post(
         "Teachers verify in two stages, identity and professional. Open Me > Verification to continue.",
       );
     }
+    const note = input.note.trim();
+    if (!note) {
+      throw new HttpError(400, "Add a short note before submitting verification.");
+    }
     const database = requireDb();
     const [existing] = await database
-      .select({ id: verificationRecordsTable.id })
+      .select({
+        id: verificationRecordsTable.id,
+        applicantNote: verificationRecordsTable.applicantNote,
+        documentObjectKey: verificationRecordsTable.documentObjectKey,
+      })
       .from(verificationRecordsTable)
       .where(
         and(
@@ -169,18 +177,43 @@ router.post(
         ),
       )
       .limit(1);
+    let record: typeof verificationRecordsTable.$inferSelect | undefined;
     if (existing) {
-      throw new HttpError(409, "A verification request is already being reviewed.");
+      // Older registrations created a blank pending row automatically. Let
+      // those donors submit their details into that row instead of getting
+      // stuck behind a request they never submitted.
+      if (existing.applicantNote?.trim() || existing.documentObjectKey) {
+        throw new HttpError(409, "A verification request is already being reviewed.");
+      }
+      [record] = await database
+        .update(verificationRecordsTable)
+        .set({ applicantNote: note, submittedAt: new Date(), updatedAt: new Date() })
+        .where(
+          and(
+            eq(verificationRecordsTable.id, existing.id),
+            eq(verificationRecordsTable.status, "PENDING"),
+            isNull(verificationRecordsTable.applicantNote),
+            isNull(verificationRecordsTable.documentObjectKey),
+          ),
+        )
+        .returning();
+      if (!record) {
+        throw new HttpError(409, "A verification request is already being reviewed.");
+      }
+    } else {
+      [record] = await database
+        .insert(verificationRecordsTable)
+        .values({
+          userId: request.authUser!.id,
+          type: "DONOR",
+          status: "PENDING",
+          applicantNote: note,
+        })
+        .returning();
     }
-    const [record] = await database
-      .insert(verificationRecordsTable)
-      .values({
-        userId: request.authUser!.id,
-        type: "DONOR",
-        status: "PENDING",
-        applicantNote: input.note.trim() || null,
-      })
-      .returning();
+    if (!record) {
+      throw new HttpError(409, "A verification request could not be saved. Please try again.");
+    }
     await database.insert(auditLogsTable).values({
       actorUserId: request.authUser!.id,
       action: "VERIFICATION_SUBMITTED",
