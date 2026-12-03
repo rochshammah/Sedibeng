@@ -1,4 +1,4 @@
-const CACHE_NAME = "sedibeng-public-shell-v2";
+const CACHE_NAME = "sedibeng-public-shell-v3";
 const APP_SCOPE = self.registration.scope;
 const OFFLINE_URL = new URL("offline.html", APP_SCOPE).toString();
 const PUBLIC_STATIC_FILE = /\.(?:avif|css|gif|ico|jpe?g|js|png|svg|webmanifest|webp|woff2)$/i;
@@ -12,6 +12,11 @@ self.addEventListener("install", (event) => {
           APP_SCOPE,
           OFFLINE_URL,
           new URL("manifest.webmanifest", APP_SCOPE).toString(),
+          new URL("icon-192.png", APP_SCOPE).toString(),
+          new URL("icon-512.png", APP_SCOPE).toString(),
+          new URL("icon-maskable-512.png", APP_SCOPE).toString(),
+          new URL("apple-touch-icon.png", APP_SCOPE).toString(),
+          new URL("favicon-32.png", APP_SCOPE).toString(),
         ]),
       )
       .then(() => self.skipWaiting()),

@@ -387,7 +387,7 @@ img { display:block; max-width:100%; }
 .site-shell { min-height:100dvh; padding-bottom:env(safe-area-inset-bottom); overflow:clip; }
 .site-header { height:78px; display:flex; align-items:center; justify-content:space-between; padding:0 clamp(20px,6vw,92px); border-bottom:1px solid rgba(28,43,58,.08); background:rgba(247,245,239,.92); backdrop-filter:blur(16px); position:sticky; top:0; z-index:20; }
 .brand { display:flex; align-items:center; gap:11px; font-family:'Manrope',sans-serif; font-weight:800; letter-spacing:-.04em; font-size:20px; color:var(--ink); }
-.brand-mark { width:32px; height:32px; border-radius:11px; background:var(--teal); display:grid; place-items:center; color:#fff; font-family:'Newsreader',serif; font-size:22px; line-height:1; }
+.brand-logo { width:42px; height:36px; flex:0 0 auto; object-fit:contain; }
 .nav-links { display:flex; align-items:center; gap:30px; font-size:13px; font-weight:600; color:#53616b; }
 .nav-links a:hover,.footer-links a:hover { color:var(--teal); }
 .nav-actions { display:flex; align-items:center; gap:16px; }
@@ -530,7 +530,6 @@ img { display:block; max-width:100%; }
 body{background:var(--paper);color:var(--ink)}
 .site-header{background:rgba(245,243,235,.94);height:74px;border-bottom-color:#dfe1d7}
 .brand{font-family:'DM Sans',sans-serif;letter-spacing:-.06em}
-.brand-mark{background:#386b5b;border-radius:50% 50% 50% 12px}
 .nav-links{gap:26px}
 .nav-links a,.footer-links a{transition:color .18s}
 .button{border-radius:9px;min-height:47px;transition:transform .18s ease,background .18s ease,box-shadow .18s ease}
@@ -679,7 +678,7 @@ body{background:var(--paper);color:var(--ink)}
   .site-header .nav-actions { margin-left:0; }
   .site-header .nav-actions .button-primary { min-height:38px; padding:0 12px; font-size:11px; }
   .site-header .brand { gap:8px; font-size:17px; }
-  .site-header .brand-mark { width:28px; height:28px; }
+  .site-header .brand-logo { width:36px; height:30px; }
   .match-preview,.participation-grid { grid-template-columns:1fr; }
   .match-photo,.match-photo img { min-height:220px; height:220px; }
   .participation-card p { min-height:0; }
@@ -890,4 +889,59 @@ body{background:var(--paper);color:var(--ink)}
 @media(prefers-reduced-motion:reduce) {
   .dash-module { animation:none; }
   .dash-nav a { transition:none; }
+}
+
+.install-app-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:40px;
+  padding:0 13px;
+  border:1px solid #cfd9d2;
+  border-radius:9px;
+  background:#fbfaf5;
+  color:#2c5749;
+  font:700 12px/1 'DM Sans',sans-serif;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.install-app-button:hover { background:#eaf1e9; border-color:#9fb9a8; transform:translateY(-1px); }
+.install-app-button:focus-visible { outline:3px solid rgba(63,121,104,.28); outline-offset:2px; }
+.install-app-button svg { flex:0 0 auto; }
+.install-dialog {
+  width:calc(100vw - 28px);
+  max-width:590px;
+  max-height:calc(100dvh - 28px);
+  padding:24px;
+  border:1px solid #dedfd4;
+  border-radius:16px;
+  background:#fbfaf5;
+  color:#20352f;
+}
+.install-dialog-description { color:#66756f; line-height:1.55; }
+.install-platform-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px; }
+.install-platform-card { min-width:0; padding:15px; border:1px solid #e1e4db; border-radius:12px; background:#fffefa; }
+.install-platform-ios { grid-column:1 / -1; }
+.install-platform-card h3 { display:flex; align-items:center; gap:8px; margin:0; color:#25463a; font-size:14px; }
+.install-platform-card h3 svg { flex:0 0 auto; color:#3f7968; }
+.install-platform-note { margin:5px 0 11px; color:#6a7770; font-size:11px; line-height:1.45; }
+.install-steps { display:grid; gap:8px; margin:0; padding-left:19px; color:#52645b; font-size:12px; line-height:1.55; }
+.install-steps li { padding-left:2px; }
+.install-steps strong { color:#243d33; }
+@media(max-width:680px) {
+  .install-app-button { min-height:38px; padding:0 10px; }
+  .install-dialog { padding:21px 17px; }
+  .install-platform-grid { grid-template-columns:1fr; }
+  .install-platform-ios { grid-column:auto; }
+}
+@media(max-width:420px) {
+  .site-header .nav-links { display:none; }
+  .install-app-button { width:auto; padding:0 10px; }
+  .install-app-label { display:inline; }
+}
+@media(max-width:360px) {
+  .install-app-button { width:38px; padding:0; }
+  .install-app-label { display:none; }
 }

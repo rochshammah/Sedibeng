@@ -2,6 +2,7 @@ import { type ImgHTMLAttributes, type SyntheticEvent } from 'react';
 import { Link } from 'wouter';
 import { ArrowUpRight, BookOpen, HeartHandshake, Shield } from 'lucide-react';
 import { useGetAuthSession } from '@workspace/api-client-react';
+import { InstallAppButton } from './install-app';
 
 const fallbackPhoto = '/images/sedibeng-community-preparation.jpg';
 
@@ -25,7 +26,7 @@ export function PhotoImage(props: ImgHTMLAttributes<HTMLImageElement>) {
 }
 
 export function Brand() {
-  return <Link href="/" className="brand" data-testid="link-brand"><span className="brand-mark">s</span><span>Sedibeng</span></Link>;
+  return <Link href="/" className="brand" data-testid="link-brand"><img className="brand-logo" src="/sedibeng-mark.png" alt="" /><span>Sedibeng</span></Link>;
 }
 
 export function Header() {
@@ -46,6 +47,7 @@ export function Header() {
       <Link href={workspace} data-testid="link-account">{user ? 'Your workspace' : 'Your account'}</Link>
     </nav>
     <div className="nav-actions">
+      <InstallAppButton />
       {user ? (
         <Link href={workspace} className="button button-primary" data-testid="link-workspace">
           Open workspace <ArrowUpRight size={15}/>
