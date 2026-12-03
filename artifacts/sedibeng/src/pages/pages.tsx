@@ -67,8 +67,8 @@ export function AuthPage({kind}:{kind:AuthKind}) {
     const done=(message:string,go?:string)=>{void client.invalidateQueries();setStatus(message);if(go)navigate(go)};
     const fail=(e:unknown)=>setFailure(e instanceof Error?e.message:'Something went wrong. Please try again.');
     if(kind==='signin') login.mutate({data:{email:v.email!,password:v.password!}},{onSuccess:(result)=>done('You’re signed in.',result.user?.role==='ADMIN'?'/admin':result.user?.role==='TEACHER'?'/teacher':result.user?.role==='DONOR'?'/donor':'/'),onError:fail});
-    if(kind==='donor') registerDonor.mutate({data:{name:v.name!,email:v.email!,password:v.password!}},{onSuccess:()=>done('Account created. Check your inbox to verify your email.'),onError:fail});
-    if(kind==='teacher') registerTeacher.mutate({data:v.schoolId&&v.schoolId!=='OTHER'?{name:v.name!,email:v.email!,password:v.password!,schoolId:v.schoolId}:{name:v.name!,email:v.email!,password:v.password!,schoolName:v.schoolName!,district:v.district!,area:v.area||undefined}},{onSuccess:()=>done('Account created. Check your inbox to verify your email.'),onError:fail});
+    if(kind==='donor') registerDonor.mutate({data:{name:v.name!,email:v.email!,password:v.password!}},{onSuccess:(result)=>done(result.message),onError:fail});
+    if(kind==='teacher') registerTeacher.mutate({data:v.schoolId&&v.schoolId!=='OTHER'?{name:v.name!,email:v.email!,password:v.password!,schoolId:v.schoolId}:{name:v.name!,email:v.email!,password:v.password!,schoolName:v.schoolName!,district:v.district!,area:v.area||undefined}},{onSuccess:(result)=>done(result.message),onError:fail});
     if(kind==='forgot') forgot.mutate({data:{email:v.email!}},{onSuccess:()=>done('If the address is registered, reset instructions are on their way.'),onError:fail});
     if(kind==='reset') reset.mutate({data:{token:v.token!,newPassword:v.newPassword!}},{onSuccess:()=>done('Password updated. You can now sign in.','/sign-in'),onError:fail});
     if(kind==='verify') verify.mutate({data:{token:v.token!}},{onSuccess:()=>done('Email verified.','/sign-in'),onError:fail});
