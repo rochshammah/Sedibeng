@@ -250,7 +250,7 @@ router.get(
   async (request, response) => {
     const query = Contract.ListVerificationQueueQueryParams.safeParse(request.query);
     const scope = query.success ? (query.data.scope ?? "pending") : "pending";
-    const documentCount = sql<number>`(select count(*)::int from verification_documents d where d.user_id = ${verificationRecordsTable.userId} and d.stage = ${verificationRecordsTable.stage})`;
+    const documentCount = sql<number>`(select count(*)::int from verification_documents d where d.record_id = ${verificationRecordsTable.id})`;
     const rows = await requireDb()
       .select({
         record: verificationRecordsTable,
@@ -305,7 +305,13 @@ router.get(
           .where(eq(schoolsTable.id, record.schoolId))
           .limit(1)
       : [];
-    const documents = record.stage
+    const documents = record.type === "DONOR"
+      ? await database
+          .select()
+          .from(verificationDocumentsTable)
+          .where(eq(verificationDocumentsTable.recordId, record.id))
+          .orderBy(asc(verificationDocumentsTable.createdAt))
+      : record.stage
       ? await database
           .select()
           .from(verificationDocumentsTable)
@@ -326,7 +332,7 @@ router.get(
       .orderBy(asc(verificationRecordsTable.createdAt));
     const recordIds = history.map((item) => item.record.id);
     const actor = alias(usersTable, "actor");
-    const audit = recordIds.length
+    const recordAudit = recordIds.length
       ? await database
           .select({ action: auditLogsTable.action, actorName: actor.name, createdAt: auditLogsTable.createdAt })
           .from(auditLogsTable)
@@ -339,6 +345,23 @@ router.get(
           )
           .orderBy(asc(auditLogsTable.createdAt))
       : [];
+    const documentIds = documents.map((document) => document.id);
+    const documentAudit = documentIds.length
+      ? await database
+          .select({ action: auditLogsTable.action, actorName: actor.name, createdAt: auditLogsTable.createdAt })
+          .from(auditLogsTable)
+          .leftJoin(actor, eq(auditLogsTable.actorUserId, actor.id))
+          .where(
+            and(
+              eq(auditLogsTable.targetType, "VERIFICATION_DOCUMENT"),
+              inArray(auditLogsTable.targetId, documentIds),
+            ),
+          )
+          .orderBy(asc(auditLogsTable.createdAt))
+      : [];
+    const audit = [...recordAudit, ...documentAudit].sort(
+      (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
+    );
     response.json(
       Contract.GetAdminVerificationDetailResponse.parse({
         record: verificationRecordView(record, row.userName, {
@@ -458,6 +481,29 @@ router.patch(
           )
           .limit(1);
         if (docs.length === 0) throw new HttpError(409, "There is no evidence on file to approve.");
+      }
+      if (input.decision === "APPROVE" && current.type === "DONOR") {
+        const identityDocs = await tx
+          .select({ id: verificationDocumentsTable.id })
+          .from(verificationDocumentsTable)
+          .where(
+            and(
+              eq(verificationDocumentsTable.recordId, current.id),
+              eq(verificationDocumentsTable.stage, "IDENTITY"),
+              inArray(verificationDocumentsTable.documentType, [
+                "NATIONAL_ID",
+                "PASSPORT",
+                "DRIVING_LICENCE",
+              ]),
+            ),
+          )
+          .limit(1);
+        if (identityDocs.length === 0) {
+          throw new HttpError(
+            409,
+            "Attach an Omang/national ID, passport or driving licence before approving this donor.",
+          );
+        }
       }
       const [record] = await tx
         .update(verificationRecordsTable)

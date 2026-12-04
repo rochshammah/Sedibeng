@@ -842,7 +842,7 @@ export const submitVerificationBodyNoteMax = 500;
 
 
 export const SubmitVerificationBody = zod.object({
-  "note": zod.string().max(submitVerificationBodyNoteMax)
+  "note": zod.string().max(submitVerificationBodyNoteMax).nullish()
 })
 
 export const SubmitVerificationResponse = zod.object({
@@ -860,6 +860,74 @@ export const SubmitVerificationResponse = zod.object({
   "documentProvided": zod.boolean(),
   "submittedAt": zod.coerce.date(),
   "reviewedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Get donor verification history and identity document drafts
+ */
+export const GetDonorVerificationResponse = zod.object({
+  "storageConfigured": zod.boolean(),
+  "records": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "userId": zod.string().uuid(),
+  "userName": zod.string(),
+  "type": zod.enum(['TEACHER', 'DONOR']),
+  "status": zod.enum(['PENDING', 'VERIFIED', 'REJECTED', 'NEEDS_MORE_INFORMATION', 'EXPIRED']),
+  "stage": zod.union([zod.literal('IDENTITY'),zod.literal('PROFESSIONAL'),zod.literal(null)]).nullable(),
+  "schoolName": zod.string().nullable(),
+  "documentCount": zod.number().int(),
+  "feedback": zod.string().nullable(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "applicantNote": zod.string().nullable(),
+  "documentProvided": zod.boolean(),
+  "submittedAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable()
+})),
+  "documents": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "stage": zod.enum(['IDENTITY', 'PROFESSIONAL']),
+  "documentType": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number().int(),
+  "createdAt": zod.coerce.date(),
+  "recordId": zod.string().uuid().nullable(),
+  "submitted": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Upload a private donor identity document
+ */
+export const UploadDonorVerificationDocumentQueryParams = zod.object({
+  "documentType": zod.enum(['NATIONAL_ID', 'PASSPORT', 'DRIVING_LICENCE']),
+  "filename": zod.coerce.string().optional()
+})
+
+export const UploadDonorVerificationDocumentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "stage": zod.enum(['IDENTITY', 'PROFESSIONAL']),
+  "documentType": zod.string(),
+  "originalFilename": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number().int(),
+  "createdAt": zod.coerce.date(),
+  "recordId": zod.string().uuid().nullable(),
+  "submitted": zod.boolean()
+})
+
+
+/**
+ * @summary Remove an unsubmitted donor identity attachment
+ */
+export const DeleteDonorVerificationDocumentParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const DeleteDonorVerificationDocumentResponse = zod.object({
+  "id": zod.string().uuid()
 })
 
 

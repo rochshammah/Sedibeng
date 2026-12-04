@@ -7,6 +7,7 @@ import {
   locationsTable,
   schoolsTable,
   teacherProfilesTable,
+  verificationDocumentsTable,
   verificationRecordsTable,
 } from "@workspace/db";
 import { requireAuth, requireRole } from "../../lib/auth-middleware";
@@ -129,14 +130,35 @@ router.patch(
 );
 
 router.get("/verification", requireAuth, async (request, response) => {
-  const records = await requireDb()
+  const database = requireDb();
+  const records = await database
     .select()
     .from(verificationRecordsTable)
     .where(eq(verificationRecordsTable.userId, request.authUser!.id))
     .orderBy(desc(verificationRecordsTable.createdAt));
+  const documents = await database
+    .select({
+      id: verificationDocumentsTable.id,
+      recordId: verificationDocumentsTable.recordId,
+    })
+    .from(verificationDocumentsTable)
+    .where(eq(verificationDocumentsTable.userId, request.authUser!.id));
+  const documentCounts = new Map<string, number>();
+  for (const document of documents) {
+    if (document.recordId) {
+      documentCounts.set(
+        document.recordId,
+        (documentCounts.get(document.recordId) ?? 0) + 1,
+      );
+    }
+  }
   response.json(
     Contract.GetMyVerificationResponse.parse(
-      records.map((record) => verificationRecordView(record, request.authUser!.name)),
+      records.map((record) =>
+        verificationRecordView(record, request.authUser!.name, {
+          documentCount: documentCounts.get(record.id) ?? 0,
+        }),
+      ),
     ),
   );
 });
@@ -158,72 +180,105 @@ router.post(
         "Teachers verify in two stages, identity and professional. Open Me > Verification to continue.",
       );
     }
-    const note = input.note.trim();
-    if (!note) {
-      throw new HttpError(400, "Add a short note before submitting verification.");
-    }
     const database = requireDb();
-    const [existing] = await database
-      .select({
-        id: verificationRecordsTable.id,
-        applicantNote: verificationRecordsTable.applicantNote,
-        documentObjectKey: verificationRecordsTable.documentObjectKey,
-      })
-      .from(verificationRecordsTable)
-      .where(
-        and(
-          eq(verificationRecordsTable.userId, request.authUser!.id),
-          eq(verificationRecordsTable.status, "PENDING"),
-        ),
-      )
-      .limit(1);
-    let record: typeof verificationRecordsTable.$inferSelect | undefined;
-    if (existing) {
-      // Older registrations created a blank pending row automatically. Let
-      // those donors submit their details into that row instead of getting
-      // stuck behind a request they never submitted.
-      if (existing.applicantNote?.trim() || existing.documentObjectKey) {
-        throw new HttpError(409, "A verification request is already being reviewed.");
-      }
-      [record] = await database
-        .update(verificationRecordsTable)
-        .set({ applicantNote: note, submittedAt: new Date(), updatedAt: new Date() })
+    const note = input.note?.trim() || null;
+    const record = await database.transaction(async (tx) => {
+      const [latest] = await tx
+        .select()
+        .from(verificationRecordsTable)
         .where(
           and(
-            eq(verificationRecordsTable.id, existing.id),
-            eq(verificationRecordsTable.status, "PENDING"),
-            isNull(verificationRecordsTable.applicantNote),
-            isNull(verificationRecordsTable.documentObjectKey),
+            eq(verificationRecordsTable.userId, request.authUser!.id),
+            eq(verificationRecordsTable.type, "DONOR"),
           ),
         )
-        .returning();
-      if (!record) {
-        throw new HttpError(409, "A verification request is already being reviewed.");
+        .orderBy(
+          desc(verificationRecordsTable.createdAt),
+          desc(verificationRecordsTable.id),
+        )
+        .limit(1)
+        .for("update");
+      if (latest?.status === "VERIFIED") {
+        throw new HttpError(409, "Your donor verification is already approved.");
       }
-    } else {
-      [record] = await database
-        .insert(verificationRecordsTable)
-        .values({
-          userId: request.authUser!.id,
-          type: "DONOR",
-          status: "PENDING",
-          applicantNote: note,
-        })
-        .returning();
-    }
-    if (!record) {
-      throw new HttpError(409, "A verification request could not be saved. Please try again.");
-    }
-    await database.insert(auditLogsTable).values({
-      actorUserId: request.authUser!.id,
-      action: "VERIFICATION_SUBMITTED",
-      targetType: "VERIFICATION",
-      targetId: record.id,
-      metadata: { type: record.type },
+      const drafts = await tx
+        .select({ id: verificationDocumentsTable.id })
+        .from(verificationDocumentsTable)
+        .where(
+          and(
+            eq(verificationDocumentsTable.userId, request.authUser!.id),
+            eq(verificationDocumentsTable.stage, "IDENTITY"),
+            isNull(verificationDocumentsTable.recordId),
+          ),
+        );
+      if (drafts.length === 0) {
+        throw new HttpError(
+          400,
+          "Attach at least one identity document before submitting for review.",
+        );
+      }
+
+      let saved: typeof verificationRecordsTable.$inferSelect | undefined;
+      if (latest?.status === "PENDING") {
+        const [alreadyAttached] = await tx
+          .select({ id: verificationDocumentsTable.id })
+          .from(verificationDocumentsTable)
+          .where(eq(verificationDocumentsTable.recordId, latest.id))
+          .limit(1);
+        if (alreadyAttached) {
+          throw new HttpError(409, "A verification request is already being reviewed.");
+        }
+        [saved] = await tx
+          .update(verificationRecordsTable)
+          .set({
+            applicantNote: note || latest.applicantNote,
+            submittedAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(verificationRecordsTable.id, latest.id),
+              eq(verificationRecordsTable.status, "PENDING"),
+            ),
+          )
+          .returning();
+      } else {
+        if (latest && latest.status !== "REJECTED") {
+          throw new HttpError(409, "This verification request cannot be resubmitted yet.");
+        }
+        [saved] = await tx
+          .insert(verificationRecordsTable)
+          .values({
+            userId: request.authUser!.id,
+            type: "DONOR",
+            status: "PENDING",
+            applicantNote: note,
+          })
+          .returning();
+      }
+      if (!saved) {
+        throw new HttpError(409, "A verification request could not be saved. Please try again.");
+      }
+      for (const draft of drafts) {
+        await tx
+          .update(verificationDocumentsTable)
+          .set({ recordId: saved.id })
+          .where(eq(verificationDocumentsTable.id, draft.id));
+      }
+      await tx.insert(auditLogsTable).values({
+        actorUserId: request.authUser!.id,
+        action: "VERIFICATION_SUBMITTED",
+        targetType: "VERIFICATION",
+        targetId: saved.id,
+        metadata: { type: saved.type, documents: drafts.length },
+      });
+      return { record: saved, documentCount: drafts.length };
     });
     response.status(201).json(
       Contract.SubmitVerificationResponse.parse(
-        verificationRecordView(record, request.authUser!.name),
+        verificationRecordView(record.record, request.authUser!.name, {
+          documentCount: record.documentCount,
+        }),
       ),
     );
   },

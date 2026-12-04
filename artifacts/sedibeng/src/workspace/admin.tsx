@@ -53,7 +53,9 @@ export function AdminHome() {
 const stageLabel: Record<string, string> = { IDENTITY: 'Identity check', PROFESSIONAL: 'Professional check' };
 const auditLabel: Record<string, string> = {
   VERIFICATION_SUBMITTED: 'Submitted', VERIFICATION_APPROVED: 'Approved', VERIFICATION_REJECTED: 'Rejected',
-  VERIFICATION_INFO_REQUESTED: 'More information requested', VERIFICATION_EXPIRED: 'Marked expired', VERIFICATION_DOCUMENT_ACCESSED: 'Document opened',
+  VERIFICATION_INFO_REQUESTED: 'More information requested', VERIFICATION_EXPIRED: 'Marked expired',
+  VERIFICATION_DOCUMENT_UPLOADED: 'Document uploaded', VERIFICATION_DOCUMENT_REMOVED: 'Draft document removed',
+  VERIFICATION_DOCUMENT_ACCESSED: 'Document opened',
 };
 
 function VerificationReview({ id, onClose }: { id: string | null; onClose: () => void }) {
@@ -70,6 +72,8 @@ function VerificationReview({ id, onClose }: { id: string | null; onClose: () =>
   const data = detail.data;
   const record = data?.record;
   const isTeacher = record?.type === 'TEACHER';
+  const isDonor = record?.type === 'DONOR';
+  const hasDonorIdentityDocument = data?.documents.some((document) => ['NATIONAL_ID', 'PASSPORT', 'DRIVING_LICENCE'].includes(document.documentType)) ?? false;
   const schoolUnconfirmed = isTeacher && record?.stage === 'PROFESSIONAL' && data?.school && data.school.status !== 'ACTIVE';
 
   const reset = () => { setFeedback(''); setNote(''); setExpiresAt(''); setError(null); };
@@ -115,9 +119,9 @@ function VerificationReview({ id, onClose }: { id: string | null; onClose: () =>
             </dl>
             {schoolUnconfirmed && <Notice tone="warn">This school isn’t confirmed in the directory yet. Confirm it under People → Schools first, then approve.</Notice>}
 
-            {isTeacher && (
+            {(isTeacher || isDonor) && (
               <div>
-                <b>Evidence</b>
+                <b>{isDonor ? 'Identity document' : 'Evidence'}</b>
                 {data.documents.length === 0 ? <p className="ws-muted">No documents on file.</p> : (
                   <ul className="ws-docs">
                     {data.documents.map((doc) => (
@@ -127,6 +131,7 @@ function VerificationReview({ id, onClose }: { id: string | null; onClose: () =>
                   </ul>
                 )}
                 <p className="ws-fine">Links open for about a minute and every view is recorded.</p>
+                {isDonor && data.documents.length === 0 && record.status === 'PENDING' && <Notice tone="warn">A donor cannot be approved until an Omang/national ID, passport or driving licence has been submitted.</Notice>}
               </div>
             )}
 
@@ -151,7 +156,7 @@ function VerificationReview({ id, onClose }: { id: string | null; onClose: () =>
                 <Feedback error={error} />
                 <div className="ws-decisions">
                   {record.status === 'PENDING' ? (<>
-                    <button className="ws-btn ws-btn-primary" disabled={decide.isPending} onClick={() => submit('APPROVE')} data-testid="button-decision-approve">Approve</button>
+                    <button className="ws-btn ws-btn-primary" disabled={decide.isPending || (isDonor && !hasDonorIdentityDocument)} onClick={() => submit('APPROVE')} data-testid="button-decision-approve">Approve</button>
                     {isTeacher && <button className="ws-btn ws-btn-ghost" disabled={decide.isPending} onClick={() => submit('REQUEST_INFO')} data-testid="button-decision-info">Ask for more information</button>}
                     <button className="ws-btn ws-btn-danger" disabled={decide.isPending} onClick={() => submit('REJECT')} data-testid="button-decision-reject">Reject</button>
                   </>) : <button className="ws-btn ws-btn-danger" disabled={decide.isPending} onClick={() => submit('EXPIRE')} data-testid="button-decision-expire">Mark as expired</button>}
@@ -173,13 +178,13 @@ export function AdminVerifications() {
   const rows = queue.data ?? [];
   return (
     <div className="ws-col ws-col-wide">
-      <PageHeader title="Verifications" subtitle="Review identity and professional evidence before teachers can publish." />
+      <PageHeader title="Verifications" subtitle="Review identity and professional evidence before donors offer goods or teachers publish requests." />
       <Segmented value={tab} onChange={setTab} options={[{ value: 'PENDING', label: 'To review' }, { value: 'ALL', label: 'Everything' }]} />
       {queue.isError ? <ErrorState onRetry={() => void queue.refetch()} /> : (
         <Card><ListRows empty={queue.isLoading ? 'Loading…' : tab === 'PENDING' ? 'The verification queue is clear 🎉' : 'Nothing here yet.'}
           items={rows.map((v) => ({
             id: v.id, title: `${v.userName} · ${v.stage ? stageLabel[v.stage] : 'Donor verification'}`, status: v.status,
-            detail: `${v.schoolName ? `${v.schoolName} · ` : ''}${v.stage ? `${v.documentCount} file${v.documentCount === 1 ? '' : 's'} · ` : ''}submitted ${v.submittedAt.slice(0, 10)}${v.applicantNote ? ` · “${v.applicantNote}”` : ''}`,
+            detail: `${v.schoolName ? `${v.schoolName} · ` : ''}${v.type === 'DONOR' ? `${v.documentCount} identity document${v.documentCount === 1 ? '' : 's'} · ` : v.stage ? `${v.documentCount} file${v.documentCount === 1 ? '' : 's'} · ` : ''}submitted ${v.submittedAt.slice(0, 10)}${v.applicantNote ? ` · “${v.applicantNote}”` : ''}`,
             right: <button className="ws-btn ws-btn-primary ws-btn-sm" onClick={() => setOpenId(v.id)} data-testid={`button-review-${v.id}`}>{v.status === 'PENDING' ? 'Review' : 'Open'}</button>,
           }))} /></Card>
       )}

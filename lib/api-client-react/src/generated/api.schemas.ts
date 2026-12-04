@@ -443,41 +443,6 @@ export interface DocumentAccess {
   filename: string;
 }
 
-export type AdminVerificationDetailApplicant = {
-  name: string;
-  email: string;
-};
-
-/**
- * @nullable
- */
-export type AdminVerificationDetailSchool = {
-  name: string;
-  district: string;
-  status: string;
-} | null;
-
-export type AdminVerificationDetailHistoryItem = {
-  id: string;
-  /** @nullable */
-  stage: string | null;
-  status: string;
-  submittedAt: string;
-  /** @nullable */
-  reviewedAt: string | null;
-  /** @nullable */
-  reviewerName: string | null;
-  /** @nullable */
-  feedback: string | null;
-};
-
-export type AdminVerificationDetailAuditItem = {
-  action: string;
-  /** @nullable */
-  actorName: string | null;
-  createdAt: string;
-};
-
 export type VerificationRecordType = typeof VerificationRecordType[keyof typeof VerificationRecordType];
 
 
@@ -530,6 +495,47 @@ export interface VerificationRecord {
   /** @nullable */
   reviewedAt: string | null;
 }
+
+export interface DonorVerification {
+  storageConfigured: boolean;
+  records: VerificationRecord[];
+  documents: VerificationDocumentInfo[];
+}
+
+export type AdminVerificationDetailApplicant = {
+  name: string;
+  email: string;
+};
+
+/**
+ * @nullable
+ */
+export type AdminVerificationDetailSchool = {
+  name: string;
+  district: string;
+  status: string;
+} | null;
+
+export type AdminVerificationDetailHistoryItem = {
+  id: string;
+  /** @nullable */
+  stage: string | null;
+  status: string;
+  submittedAt: string;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  reviewerName: string | null;
+  /** @nullable */
+  feedback: string | null;
+};
+
+export type AdminVerificationDetailAuditItem = {
+  action: string;
+  /** @nullable */
+  actorName: string | null;
+  createdAt: string;
+};
 
 export interface AdminVerificationDetail {
   record: VerificationRecord;
@@ -726,8 +732,11 @@ export interface School {
 }
 
 export interface VerificationSubmission {
-  /** @maxLength 500 */
-  note: string;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  note?: string | null;
 }
 
 export type RequestInputPriority = typeof RequestInputPriority[keyof typeof RequestInputPriority];
@@ -1483,6 +1492,20 @@ search?: string;
  */
 district?: string;
 };
+
+export type UploadDonorVerificationDocumentParams = {
+documentType: UploadDonorVerificationDocumentDocumentType;
+filename?: string;
+};
+
+export type UploadDonorVerificationDocumentDocumentType = typeof UploadDonorVerificationDocumentDocumentType[keyof typeof UploadDonorVerificationDocumentDocumentType];
+
+
+export const UploadDonorVerificationDocumentDocumentType = {
+  NATIONAL_ID: 'NATIONAL_ID',
+  PASSPORT: 'PASSPORT',
+  DRIVING_LICENCE: 'DRIVING_LICENCE',
+} as const;
 
 export type GetGoodsParams = {
 serviceAreaId?: string;

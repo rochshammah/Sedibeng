@@ -42,6 +42,7 @@ import type {
   DocumentAccess,
   DonorDashboard,
   DonorRegistration,
+  DonorVerification,
   EmailRequest,
   FeedPage,
   FeedPost,
@@ -93,6 +94,7 @@ import type {
   TeacherVerification,
   TeacherVerificationStage,
   TokenRequest,
+  UploadDonorVerificationDocumentParams,
   UploadVerificationDocumentParams,
   UserStatusUpdate,
   VerificationDecision,
@@ -2915,6 +2917,277 @@ export const useSubmitVerification = <TError = ErrorType<ApiErrorResponse>,
         TContext
       > => {
       return useMutation(getSubmitVerificationMutationOptions(options), queryClient);
+    }
+
+export const getGetDonorVerificationUrl = () => {
+
+
+
+
+  return `/api/v1/donor/verification`
+}
+
+/**
+ * @summary Get donor verification history and identity document drafts
+ */
+export const getDonorVerification = async ( options?: Parameters<typeof customFetch>[1]): Promise<DonorVerification> => {
+
+  return customFetch<DonorVerification>(getGetDonorVerificationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDonorVerificationQueryKey = () => {
+    return [
+    `/api/v1/donor/verification`
+    ] as const;
+    }
+
+
+export const getGetDonorVerificationQueryOptions = <TData = Awaited<ReturnType<typeof getDonorVerification>>, TError = ErrorType<ApiErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDonorVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDonorVerificationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDonorVerification>>> = ({ signal }) => getDonorVerification({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDonorVerification>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDonorVerificationQueryResult = NonNullable<Awaited<ReturnType<typeof getDonorVerification>>>
+export type GetDonorVerificationQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useGetDonorVerification<TData = Awaited<ReturnType<typeof getDonorVerification>>, TError = ErrorType<ApiErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDonorVerification>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDonorVerification>>,
+          TError,
+          Awaited<ReturnType<typeof getDonorVerification>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDonorVerification<TData = Awaited<ReturnType<typeof getDonorVerification>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDonorVerification>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDonorVerification>>,
+          TError,
+          Awaited<ReturnType<typeof getDonorVerification>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDonorVerification<TData = Awaited<ReturnType<typeof getDonorVerification>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDonorVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get donor verification history and identity document drafts
+ */
+
+export function useGetDonorVerification<TData = Awaited<ReturnType<typeof getDonorVerification>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDonorVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDonorVerificationQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUploadDonorVerificationDocumentUrl = (params: UploadDonorVerificationDocumentParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/donor/verification/documents?${stringifiedParams}` : `/api/v1/donor/verification/documents`
+}
+
+/**
+ * @summary Upload a private donor identity document
+ */
+export const uploadDonorVerificationDocument = async (uploadDonorVerificationDocumentBody: Blob,
+    params: UploadDonorVerificationDocumentParams, options?: Parameters<typeof customFetch>[1]): Promise<VerificationDocumentInfo> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<VerificationDocumentInfo>(getUploadDonorVerificationDocumentUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/pdf', ...getHeaders(options?.headers) },
+    body: uploadDonorVerificationDocumentBody
+  }
+);}
+
+
+
+
+
+export const getUploadDonorVerificationDocumentMutationKey = () => ['uploadDonorVerificationDocument'] as const;
+
+export const getUploadDonorVerificationDocumentMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadDonorVerificationDocument>>, TError,UploadDonorVerificationDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadDonorVerificationDocument>>, TError,UploadDonorVerificationDocumentMutationVariables, TContext> => {
+
+const mutationKey = getUploadDonorVerificationDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadDonorVerificationDocument>>, UploadDonorVerificationDocumentMutationVariables> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  uploadDonorVerificationDocument(data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadDonorVerificationDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof uploadDonorVerificationDocument>>>
+    export type UploadDonorVerificationDocumentMutationBody = BodyType<Blob>
+    export type UploadDonorVerificationDocumentMutationError = ErrorType<ApiErrorResponse>
+    export type UploadDonorVerificationDocumentMutationVariables = {data: BodyType<Blob>;params: UploadDonorVerificationDocumentParams}
+
+    /**
+ * @summary Upload a private donor identity document
+ */
+export const useUploadDonorVerificationDocument = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadDonorVerificationDocument>>, TError,UploadDonorVerificationDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadDonorVerificationDocument>>,
+        TError,
+        UploadDonorVerificationDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadDonorVerificationDocumentMutationOptions(options), queryClient);
+    }
+
+export const getDeleteDonorVerificationDocumentUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/donor/verification/documents/${id}`
+}
+
+/**
+ * @summary Remove an unsubmitted donor identity attachment
+ */
+export const deleteDonorVerificationDocument = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<DeletedDocument> => {
+
+  return customFetch<DeletedDocument>(getDeleteDonorVerificationDocumentUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteDonorVerificationDocumentMutationKey = () => ['deleteDonorVerificationDocument'] as const;
+
+export const getDeleteDonorVerificationDocumentMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDonorVerificationDocument>>, TError,DeleteDonorVerificationDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteDonorVerificationDocument>>, TError,DeleteDonorVerificationDocumentMutationVariables, TContext> => {
+
+const mutationKey = getDeleteDonorVerificationDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteDonorVerificationDocument>>, DeleteDonorVerificationDocumentMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteDonorVerificationDocument(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteDonorVerificationDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteDonorVerificationDocument>>>
+
+    export type DeleteDonorVerificationDocumentMutationError = ErrorType<ApiErrorResponse>
+    export type DeleteDonorVerificationDocumentMutationVariables = {id: string}
+
+    /**
+ * @summary Remove an unsubmitted donor identity attachment
+ */
+export const useDeleteDonorVerificationDocument = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDonorVerificationDocument>>, TError,DeleteDonorVerificationDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteDonorVerificationDocument>>,
+        TError,
+        DeleteDonorVerificationDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteDonorVerificationDocumentMutationOptions(options), queryClient);
     }
 
 export const getGetInventoryUrl = () => {

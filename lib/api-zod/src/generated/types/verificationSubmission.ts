@@ -7,6 +7,9 @@
  */
 
 export interface VerificationSubmission {
-  /** @maxLength 500 */
-  note: string;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  note?: string | null;
 }

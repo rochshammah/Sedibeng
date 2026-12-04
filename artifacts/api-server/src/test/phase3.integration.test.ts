@@ -100,6 +100,9 @@ suite("Phase 3: verification, documents and publishing", () => {
   async function upload(user: string, stage: string, documentType: string, file = PDF, type = "application/pdf") {
     return as[user]("POST", `/teacher/verification/documents?stage=${stage}&documentType=${documentType}&filename=my%20doc.pdf`, { body: file, contentType: type });
   }
+  async function uploadDonor(user: string, documentType: string, file = PDF, type = "application/pdf") {
+    return as[user]("POST", `/donor/verification/documents?documentType=${documentType}&filename=identity%20document.pdf`, { body: file, contentType: type });
+  }
   async function submitStage(user: string, stage: string, note?: string) {
     return as[user]("POST", `/teacher/verification/${stage}/submit`, { json: { note: note ?? "Please review" } });
   }
@@ -148,6 +151,8 @@ suite("Phase 3: verification, documents and publishing", () => {
     await makeUser("admin", "ADMIN");
     await makeUser("donor", "DONOR");
     await db.insert(tables.verificationRecordsTable).values({ userId: ids.donor, type: "DONOR", status: "VERIFIED" });
+    await makeUser("donorEvidence", "DONOR");
+    await makeUser("donorRetry", "DONOR");
     await makeUser("t0", "TEACHER", "A"); // nothing verified
     await makeUser("t1", "TEACHER", "A"); // identity only
     await makeUser("t2", "TEACHER", "A"); // professional only
@@ -158,6 +163,87 @@ suite("Phase 3: verification, documents and publishing", () => {
   });
 
   after(async () => { await new Promise((resolve) => server?.close(resolve)); await fake?.close(); process.exit(0); });
+
+  describe("donor identity verification", () => {
+    it("requires an identity file, validates uploads, and lets donors remove drafts", async () => {
+      assert.equal((await as.donorEvidence("POST", "/verification", { json: { note: "Please approve me." } })).status, 400, "a note cannot replace evidence");
+      assert.equal((await uploadDonor("donorEvidence", "OTHER")).status, 400, "only an identity document type is accepted");
+      assert.equal((await uploadDonor("donorEvidence", "NATIONAL_ID", Buffer.from("<script>"), "application/pdf")).status, 415, "the file contents must match the declared type");
+
+      const first = await uploadDonor("donorEvidence", "NATIONAL_ID");
+      assert.equal(first.status, 201, first.text);
+      assert.equal(first.json.stage, "IDENTITY");
+      assert.equal(first.json.submitted, false);
+      assert.ok(!JSON.stringify(first.json).includes("verification/"), "the object key is never exposed");
+      assert.equal((await as.donorEvidence("DELETE", `/donor/verification/documents/${first.json.id}`)).status, 200, "draft removal works");
+
+      const saved = await uploadDonor("donorEvidence", "PASSPORT", JPEG, "image/jpeg");
+      assert.equal(saved.status, 201, saved.text);
+      const status = await as.donorEvidence("GET", "/donor/verification");
+      assert.equal(status.status, 200);
+      assert.equal(status.json.storageConfigured, true);
+      assert.equal(status.json.documents.length, 1);
+      assert.equal(status.json.documents[0].submitted, false);
+    });
+
+    it("lets a note-only pending donor complete the same request, then reviews private evidence", async () => {
+      await makeUser("legacyIdentityDonor", "DONOR");
+      const [legacy] = await db.insert(tables.verificationRecordsTable).values({
+        userId: ids.legacyIdentityDonor,
+        type: "DONOR",
+        status: "PENDING",
+        applicantNote: "Earlier note-only request",
+      }).returning();
+      assert.equal((await as.admin("PATCH", `/admin/verification/${legacy.id}/decision`, { json: { decision: "APPROVE" } })).status, 409, "approval requires identity evidence");
+      assert.equal((await as.legacyIdentityDonor("POST", "/verification", { json: { note: "Additional context." } })).status, 400);
+
+      const uploaded = await uploadDonor("legacyIdentityDonor", "DRIVING_LICENCE", PDF, "application/pdf");
+      assert.equal(uploaded.status, 201, uploaded.text);
+      const submitted = await as.legacyIdentityDonor("POST", "/verification", { json: { note: "Additional context." } });
+      assert.equal(submitted.status, 201, submitted.text);
+      assert.equal(submitted.json.id, legacy.id, "the existing pending record is reused");
+      assert.equal(submitted.json.applicantNote, "Additional context.");
+      assert.equal(submitted.json.documentCount, 1);
+
+      const [document] = await db.select().from(tables.verificationDocumentsTable).where(orm.eq(tables.verificationDocumentsTable.id, uploaded.json.id));
+      assert.equal(document.recordId, legacy.id);
+      assert.equal((await as.donor("POST", `/verification/documents/${document.id}/access`)).status, 404, "another donor cannot open it");
+      const ownerLink = await as.legacyIdentityDonor("POST", `/verification/documents/${document.id}/access`);
+      assert.equal(ownerLink.status, 200);
+      assert.ok(ownerLink.json.expiresInSeconds <= 300);
+      const adminLink = await as.admin("POST", `/verification/documents/${document.id}/access`);
+      assert.equal(adminLink.status, 200);
+
+      const detail = await as.admin("GET", `/admin/verification/${legacy.id}`);
+      assert.equal(detail.status, 200, detail.text);
+      assert.equal(detail.json.documents.length, 1);
+      assert.ok(detail.json.audit.some((entry: Json) => entry.action === "VERIFICATION_DOCUMENT_ACCESSED"), "document access appears in review history");
+      const approved = await as.admin("PATCH", `/admin/verification/${legacy.id}/decision`, { json: { decision: "APPROVE" } });
+      assert.equal(approved.status, 200, approved.text);
+      const records = await db.select().from(tables.verificationRecordsTable).where(orm.eq(tables.verificationRecordsTable.userId, ids.legacyIdentityDonor));
+      assert.equal(records.length, 1, "the account and its review record are retained");
+    });
+
+    it("preserves rejected donor history when new evidence is submitted", async () => {
+      const firstUpload = await uploadDonor("donorRetry", "NATIONAL_ID");
+      assert.equal(firstUpload.status, 201, firstUpload.text);
+      const firstSubmission = await as.donorRetry("POST", "/verification", { json: { note: "First attempt." } });
+      assert.equal(firstSubmission.status, 201, firstSubmission.text);
+      const rejected = await as.admin("PATCH", `/admin/verification/${firstSubmission.json.id}/decision`, { json: { decision: "REJECT", feedback: "Please send a clearer image." } });
+      assert.equal(rejected.status, 200, rejected.text);
+
+      const nextUpload = await uploadDonor("donorRetry", "PASSPORT", PNG, "image/png");
+      assert.equal(nextUpload.status, 201, nextUpload.text);
+      const nextSubmission = await as.donorRetry("POST", "/verification", { json: { note: "A clearer identity document." } });
+      assert.equal(nextSubmission.status, 201, nextSubmission.text);
+      assert.notEqual(nextSubmission.json.id, firstSubmission.json.id, "a rejected request stays as history");
+      const all = await as.admin("GET", "/admin/verification?scope=all");
+      const donorRecords = (all.json as Json[]).filter((record) => record.userId === ids.donorRetry);
+      assert.equal(donorRecords.length, 2);
+      assert.ok(donorRecords.some((record) => record.id === firstSubmission.json.id && record.status === "REJECTED"));
+      assert.ok(donorRecords.some((record) => record.id === nextSubmission.json.id && record.status === "PENDING" && record.documentCount === 1));
+    });
+  });
 
   describe("publishing rules", () => {
     it("1. a teacher with no verification cannot send a request for review, but can save a draft", async () => {

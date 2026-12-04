@@ -866,10 +866,14 @@ suite("Phase 4: goods, locations and discovery", () => {
         const donor = await makeClient(user.id);
         const beforeVerification = await donor("GET", "/verification");
         assert.deepEqual(beforeVerification.json, [], "email signup does not create or approve donor verification");
+        assert.equal((await donor("POST", "/verification", { json: { note: "I am donating as an individual." } })).status, 400, "a note cannot replace identity evidence");
+        const upload = await donor("POST", "/donor/verification/documents?documentType=NATIONAL_ID&filename=omang.pdf", { body: PDF, contentType: "application/pdf" });
+        assert.equal(upload.status, 201, upload.text);
         const submitted = await donor("POST", "/verification", { json: { note: "I am donating as an individual." } });
         assert.equal(submitted.status, 201, submitted.text);
         assert.equal(submitted.json.status, "PENDING");
         assert.equal(submitted.json.applicantNote, "I am donating as an individual.");
+        assert.equal(submitted.json.documentCount, 1);
         const draft = await donor("POST", "/inventory", { json: goods(ids.gaborone) });
         assert.equal(draft.status, 201, draft.text);
         assert.equal(draft.json.status, "DRAFT", "email bypass must not enable donor goods");
@@ -883,12 +887,19 @@ suite("Phase 4: goods, locations and discovery", () => {
         userId: ids.legacyDonor,
         type: "DONOR",
         status: "PENDING",
+        applicantNote: "Earlier note-only request",
       }).returning();
+      assert.equal((await as.admin("PATCH", `/admin/verification/${legacy.id}/decision`, { json: { decision: "APPROVE" } })).status, 409, "an administrator cannot approve the note-only request");
+      assert.equal((await as.legacyDonor("POST", "/verification", { json: { note: "I am donating through my organisation." } })).status, 400, "the request stays pending until evidence is attached");
+      const upload = await as.legacyDonor("POST", "/donor/verification/documents?documentType=PASSPORT&filename=passport.png", { body: PNG, contentType: "image/png" });
+      assert.equal(upload.status, 201, upload.text);
       const submitted = await as.legacyDonor("POST", "/verification", { json: { note: "I am donating through my organisation." } });
       assert.equal(submitted.status, 201, submitted.text);
-      assert.equal(submitted.json.id, legacy.id, "the old blank request is reused");
+      assert.equal(submitted.json.id, legacy.id, "the old note-only request is reused");
       assert.equal(submitted.json.status, "PENDING");
       assert.equal(submitted.json.applicantNote, "I am donating through my organisation.");
+      const [document] = await db.select().from(tables.verificationDocumentsTable).where(orm.eq(tables.verificationDocumentsTable.id, upload.json.id));
+      assert.equal(document.recordId, legacy.id, "evidence is attached to the existing request");
       const records = await db.select().from(tables.verificationRecordsTable).where(orm.eq(tables.verificationRecordsTable.userId, ids.legacyDonor));
       assert.equal(records.length, 1, "completing the request does not create a duplicate");
     });

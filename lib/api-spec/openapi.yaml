@@ -608,6 +608,83 @@ paths:
                 $ref: "#/components/schemas/VerificationRecord"
         "401":
           $ref: "#/components/responses/ApiError"
+  /v1/donor/verification:
+    get:
+      operationId: getDonorVerification
+      tags: [verification]
+      summary: Get donor verification history and identity document drafts
+      responses:
+        "200":
+          description: Donor review history, private evidence metadata and storage availability
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DonorVerification"
+        "403":
+          $ref: "#/components/responses/ApiError"
+  /v1/donor/verification/documents:
+    post:
+      operationId: uploadDonorVerificationDocument
+      tags: [verification]
+      summary: Upload a private donor identity document
+      parameters:
+        - name: documentType
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [NATIONAL_ID, PASSPORT, DRIVING_LICENCE]
+        - name: filename
+          in: query
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Stored privately as an unsubmitted identity attachment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerificationDocumentInfo"
+        "400":
+          $ref: "#/components/responses/ApiError"
+        "413":
+          $ref: "#/components/responses/ApiError"
+        "415":
+          $ref: "#/components/responses/ApiError"
+        "503":
+          $ref: "#/components/responses/ApiError"
+  /v1/donor/verification/documents/{id}:
+    delete:
+      operationId: deleteDonorVerificationDocument
+      tags: [verification]
+      summary: Remove an unsubmitted donor identity attachment
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: Draft attachment removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedDocument"
+        "404":
+          $ref: "#/components/responses/ApiError"
   /v1/inventory:
     get:
       operationId: getInventory
@@ -2240,6 +2317,20 @@ components:
         filename:
           type: string
       required: [url, expiresInSeconds, filename]
+    DonorVerification:
+      type: object
+      properties:
+        storageConfigured:
+          type: boolean
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/VerificationRecord"
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/VerificationDocumentInfo"
+      required: [storageConfigured, records, documents]
     AdminVerificationDetail:
       type: object
       properties:
@@ -2542,9 +2633,8 @@ components:
       type: object
       properties:
         note:
-          type: string
+          type: [string, "null"]
           maxLength: 500
-      required: [note]
     RequestInput:
       type: object
       properties:

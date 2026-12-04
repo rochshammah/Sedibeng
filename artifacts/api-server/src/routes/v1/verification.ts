@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import express, { Router, type NextFunction, type Request, type Response } from "express";
 import rateLimit from "express-rate-limit";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import * as Contract from "@workspace/api-zod";
 import {
   auditLogsTable,
@@ -25,7 +25,12 @@ import {
   matchesMagicBytes,
   sanitizeFilename,
 } from "../../lib/uploads";
-import { getTeacherEligibility, type Stage, type StageState } from "../../lib/verification";
+import {
+  getTeacherEligibility,
+  verificationRecordView,
+  type Stage,
+  type StageState,
+} from "../../lib/verification";
 import { parseBody, responseDate } from "./shared";
 
 const router = Router();
@@ -120,6 +125,54 @@ router.get("/teacher/verification", requireAuth, requireRole("TEACHER"), async (
   );
 });
 
+router.get(
+  "/donor/verification",
+  requireAuth,
+  requireRole("DONOR"),
+  async (request, response) => {
+    const database = requireDb();
+    const [records, documents] = await Promise.all([
+      database
+        .select()
+        .from(verificationRecordsTable)
+        .where(
+          and(
+            eq(verificationRecordsTable.userId, request.authUser!.id),
+            eq(verificationRecordsTable.type, "DONOR"),
+          ),
+        )
+        .orderBy(desc(verificationRecordsTable.createdAt), desc(verificationRecordsTable.id)),
+      database
+        .select()
+        .from(verificationDocumentsTable)
+        .where(
+          and(
+            eq(verificationDocumentsTable.userId, request.authUser!.id),
+            eq(verificationDocumentsTable.stage, "IDENTITY"),
+          ),
+        )
+        .orderBy(asc(verificationDocumentsTable.createdAt)),
+    ]);
+    const counts = new Map<string, number>();
+    for (const document of documents) {
+      if (document.recordId) {
+        counts.set(document.recordId, (counts.get(document.recordId) ?? 0) + 1);
+      }
+    }
+    response.json(
+      Contract.GetDonorVerificationResponse.parse({
+        storageConfigured: getStorage() !== null,
+        records: records.map((record) =>
+          verificationRecordView(record, request.authUser!.name, {
+            documentCount: counts.get(record.id) ?? 0,
+          }),
+        ),
+        documents: documents.map(documentInfo),
+      }),
+    );
+  },
+);
+
 // Raw file upload. The body is the file itself (PDF, JPEG or PNG, max 5 MB).
 function rawDocumentBody(request: Request, response: Response, next: NextFunction) {
   express.raw({
@@ -134,6 +187,163 @@ function rawDocumentBody(request: Request, response: Response, next: NextFunctio
     next();
   });
 }
+
+const DONOR_DOCUMENT_TYPES = ["NATIONAL_ID", "PASSPORT", "DRIVING_LICENCE"] as const;
+const MAX_DRAFT_DONOR_DOCUMENTS = 5;
+
+router.post(
+  "/donor/verification/documents",
+  requireAuth,
+  requireRole("DONOR"),
+  uploadLimit,
+  rawDocumentBody,
+  async (request, response) => {
+    const storage = getStorage();
+    if (!storage) {
+      throw new HttpError(503, "Document storage is not configured on this server.");
+    }
+    const documentType = String(request.query.documentType ?? "");
+    if (!DONOR_DOCUMENT_TYPES.includes(documentType as (typeof DONOR_DOCUMENT_TYPES)[number])) {
+      throw new HttpError(400, "Choose an Omang/national ID, passport or driving licence.");
+    }
+    const declared = request.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (!isAllowedContentType(declared)) {
+      throw new HttpError(415, "Only PDF, JPEG or PNG files can be uploaded.");
+    }
+    const body = request.body;
+    if (!Buffer.isBuffer(body) || body.length === 0) {
+      throw new HttpError(400, "The file is empty.");
+    }
+    if (body.length > MAX_DOCUMENT_BYTES) {
+      throw new HttpError(413, "That file is too large. The limit is 5 MB.");
+    }
+    if (!matchesMagicBytes(body, declared)) {
+      throw new HttpError(415, "That file does not look like a real PDF, JPEG or PNG.");
+    }
+
+    const userId = request.authUser!.id;
+    const database = requireDb();
+    const [latest] = await database
+      .select()
+      .from(verificationRecordsTable)
+      .where(
+        and(
+          eq(verificationRecordsTable.userId, userId),
+          eq(verificationRecordsTable.type, "DONOR"),
+        ),
+      )
+      .orderBy(desc(verificationRecordsTable.createdAt), desc(verificationRecordsTable.id))
+      .limit(1);
+    if (latest?.status === "VERIFIED") {
+      throw new HttpError(409, "Your donor verification is already approved.");
+    }
+    if (latest && latest.status !== "PENDING" && latest.status !== "REJECTED") {
+      throw new HttpError(409, "This verification request cannot accept new evidence yet.");
+    }
+    if (latest?.status === "PENDING") {
+      const [submittedEvidence] = await database
+        .select({ id: verificationDocumentsTable.id })
+        .from(verificationDocumentsTable)
+        .where(eq(verificationDocumentsTable.recordId, latest.id))
+        .limit(1);
+      if (submittedEvidence) {
+        throw new HttpError(409, "Your documents are already under review.");
+      }
+    }
+    const drafts = await database
+      .select({ id: verificationDocumentsTable.id })
+      .from(verificationDocumentsTable)
+      .where(
+        and(
+          eq(verificationDocumentsTable.userId, userId),
+          eq(verificationDocumentsTable.stage, "IDENTITY"),
+          isNull(verificationDocumentsTable.recordId),
+        ),
+      );
+    if (drafts.length >= MAX_DRAFT_DONOR_DOCUMENTS) {
+      throw new HttpError(
+        409,
+        `You can attach up to ${MAX_DRAFT_DONOR_DOCUMENTS} identity documents.`,
+      );
+    }
+
+    const key = newObjectKey(userId, ALLOWED_DOCUMENT_TYPES[declared].extension);
+    await storage.put(key, body, declared);
+    let row;
+    try {
+      [row] = await database
+        .insert(verificationDocumentsTable)
+        .values({
+          userId,
+          stage: "IDENTITY",
+          documentType: documentType as (typeof verificationDocumentsTable.$inferInsert)["documentType"],
+          originalFilename: sanitizeFilename(
+            typeof request.query.filename === "string" ? request.query.filename : undefined,
+          ),
+          contentType: declared,
+          sizeBytes: body.length,
+          sha256: createHash("sha256").update(body).digest("hex"),
+          objectKey: key,
+        })
+        .returning();
+    } catch (error) {
+      await storage.remove(key).catch(() => undefined);
+      throw error;
+    }
+    await database.insert(auditLogsTable).values({
+      actorUserId: userId,
+      action: "VERIFICATION_DOCUMENT_UPLOADED",
+      targetType: "VERIFICATION_DOCUMENT",
+      targetId: row.id,
+      metadata: {
+        type: "DONOR",
+        stage: "IDENTITY",
+        documentType,
+        sizeBytes: body.length,
+      },
+    });
+    response.status(201).json(
+      Contract.UploadDonorVerificationDocumentResponse.parse(documentInfo(row)),
+    );
+  },
+);
+
+router.delete(
+  "/donor/verification/documents/:id",
+  requireAuth,
+  requireRole("DONOR"),
+  async (request, response) => {
+    const params = Contract.DeleteDonorVerificationDocumentParams.safeParse(request.params);
+    if (!params.success) {
+      response.status(400).json({ error: "The document id is not valid." });
+      return;
+    }
+    const database = requireDb();
+    const [row] = await database
+      .delete(verificationDocumentsTable)
+      .where(
+        and(
+          eq(verificationDocumentsTable.id, params.data.id),
+          eq(verificationDocumentsTable.userId, request.authUser!.id),
+          eq(verificationDocumentsTable.stage, "IDENTITY"),
+          isNull(verificationDocumentsTable.recordId),
+        ),
+      )
+      .returning();
+    if (!row) throw new HttpError(404, "That draft attachment could not be removed.");
+    await getStorage()?.remove(row.objectKey).catch(() => undefined);
+    await database.insert(auditLogsTable).values({
+      actorUserId: request.authUser!.id,
+      action: "VERIFICATION_DOCUMENT_REMOVED",
+      targetType: "VERIFICATION_DOCUMENT",
+      targetId: row.id,
+      metadata: { type: "DONOR", stage: "IDENTITY" },
+    });
+    response.json(
+      Contract.DeleteDonorVerificationDocumentResponse.parse({ id: row.id }),
+    );
+  },
+);
 
 router.post(
   "/teacher/verification/documents",

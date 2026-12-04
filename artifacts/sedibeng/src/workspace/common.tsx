@@ -1,16 +1,164 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation } from 'wouter';
-import { ShieldCheck } from 'lucide-react';
+import { FileText, Paperclip, ShieldCheck, Trash2 } from 'lucide-react';
 import {
-  getGetMyVerificationQueryKey, getGetNotificationsQueryKey,
-  useGetMyVerification, useGetNotifications, useMarkNotificationRead, useSubmitVerification,
+  customFetch, getGetDonorVerificationQueryKey, getGetMyVerificationQueryKey,
+  getGetNotificationsQueryKey, useAccessVerificationDocument,
+  useDeleteDonorVerificationDocument, useGetDonorVerification, useGetMyVerification,
+  useGetNotifications, useMarkNotificationRead, useSubmitVerification,
 } from '@workspace/api-client-react';
 import { ErrorState } from '../components/site';
 import { Card, Feedback, ListRows, Notice, PageHeader } from './ui';
 
 export function VerificationCard({ kind }: { kind: 'donor' | 'teacher' }) {
+  return kind === 'donor' ? <DonorVerificationCard /> : <TeacherVerificationCard />;
+}
+
+const donorDocumentTypes = [
+  { value: 'NATIONAL_ID', label: 'Omang / national ID' },
+  { value: 'PASSPORT', label: 'Passport' },
+  { value: 'DRIVING_LICENCE', label: 'Driving licence' },
+];
+const acceptedDocumentTypes = ['application/pdf', 'image/jpeg', 'image/png'];
+const maxDocumentBytes = 5 * 1024 * 1024;
+
+function DonorVerificationCard() {
+  const client = useQueryClient();
+  const verification = useGetDonorVerification({ query: { queryKey: getGetDonorVerificationQueryKey() } });
+  const submit = useSubmitVerification();
+  const remove = useDeleteDonorVerificationDocument();
+  const access = useAccessVerificationDocument();
+  const form = useForm<{ note: string }>({ defaultValues: { note: '' } });
+  const [feedback, setFeedback] = useState<{ ok?: string; error?: unknown }>({});
+  const [documentType, setDocumentType] = useState(donorDocumentTypes[0].value);
+  const [uploading, setUploading] = useState(false);
+  const fileInput = useRef<HTMLInputElement | null>(null);
+  const record = verification.data?.records[0];
+  const status = record?.status;
+  const documents = verification.data?.documents ?? [];
+  const drafts = documents.filter((document) => !document.submitted);
+  const hasEvidenceForLatest = documents.some((document) => document.recordId === record?.id);
+  const underReview = status === 'PENDING' && hasEvidenceForLatest;
+  const storageConfigured = verification.data?.storageConfigured === true;
+  const canUpload = storageConfigured && status !== 'VERIFIED' && !underReview && !uploading;
+  const canSubmit = drafts.length > 0 && canUpload && !submit.isPending;
+
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: getGetDonorVerificationQueryKey() });
+    void client.invalidateQueries({ queryKey: getGetMyVerificationQueryKey() });
+  };
+
+  const pickFile = async (file: File | undefined) => {
+    if (!file) return;
+    setFeedback({});
+    if (!acceptedDocumentTypes.includes(file.type)) {
+      setFeedback({ error: new Error('Please choose a PDF, JPEG or PNG file.') });
+      if (fileInput.current) fileInput.current.value = '';
+      return;
+    }
+    if (file.size > maxDocumentBytes) {
+      setFeedback({ error: new Error('That file is too large. The limit is 5 MB.') });
+      if (fileInput.current) fileInput.current.value = '';
+      return;
+    }
+    setUploading(true);
+    try {
+      const params = new URLSearchParams({ documentType, filename: file.name });
+      await customFetch(`/api/v1/donor/verification/documents?${params.toString()}`, {
+        method: 'POST',
+        body: file,
+        headers: { 'content-type': file.type },
+        responseType: 'json',
+      });
+      setFeedback({ ok: 'Document added. Submit it when you’re ready.' });
+      refresh();
+    } catch (error) {
+      setFeedback({ error });
+    } finally {
+      setUploading(false);
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  };
+
+  const openDocument = (id: string) => {
+    const tab = window.open('about:blank', '_blank');
+    if (tab) tab.opener = null;
+    access.mutate({ id }, {
+      onSuccess: (result) => { if (tab) tab.location.href = result.url; },
+      onError: (error) => { tab?.close(); setFeedback({ error }); },
+    });
+  };
+
+  const send = form.handleSubmit((values) => {
+    setFeedback({});
+    submit.mutate({ data: { note: values.note.trim() || null } }, {
+      onSuccess: () => {
+        form.reset({ note: '' });
+        setFeedback({ ok: 'Sent for review. We’ll let you know the outcome.' });
+        refresh();
+      },
+      onError: (error) => setFeedback({ error }),
+    });
+  });
+
+  return (
+    <Card title="Donor verification" hint="This identity check is separate from email confirmation. Add an Omang/national ID, passport or driving licence so administrators can review your offers.">
+      {verification.isLoading ? <p className="ws-muted">Loading your verification…</p> : null}
+      {verification.isError && <ErrorState onRetry={() => void verification.refetch()} />}
+      {status === 'VERIFIED' && <Notice tone="good"><ShieldCheck size={16} /> You’re verified. Thank you!</Notice>}
+      {underReview && <Notice>We’re reviewing your identity document. We’ll notify you as soon as it’s done.</Notice>}
+      {status === 'PENDING' && !hasEvidenceForLatest && <Notice tone="warn">Your earlier request is still waiting for identity evidence. Add a document below to complete the same request.</Notice>}
+      {status === 'REJECTED' && <Notice tone="warn">Your last submission wasn’t approved. Add new identity evidence and submit it for review.</Notice>}
+      {!verification.isLoading && !verification.isError && status !== 'VERIFIED' && !underReview && (
+        <>
+          {!storageConfigured
+            ? <Notice tone="warn">Private document uploads are temporarily unavailable. You can’t submit donor verification until secure storage is available. Your goods and offers stay unavailable meanwhile.</Notice>
+            : (
+              <form className="ws-form" onSubmit={send}>
+                <label className="ws-field">Identity document type
+                  <select className="ws-input" value={documentType} onChange={(event) => setDocumentType(event.target.value)} data-testid="select-donor-document-type">
+                    {donorDocumentTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <label className="ws-btn ws-btn-soft ws-upload-btn">
+                  <Paperclip size={15} />{uploading ? 'Uploading…' : 'Choose identity document'}
+                  <input ref={fileInput} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden disabled={!canUpload} onChange={(event) => void pickFile(event.target.files?.[0])} data-testid="input-donor-verification-file" />
+                </label>
+                <small className="ws-muted">PDF, JPEG or PNG, up to 5 MB each. Only you and authorized administrators can open submitted documents.</small>
+                <label className="ws-field">Note for the reviewer <span className="ws-muted">(optional)</span>
+                  <textarea className="ws-input" rows={3} maxLength={500} {...form.register('note')} data-testid="input-donor-verification-note" />
+                </label>
+                <button className="ws-btn ws-btn-primary" disabled={!canSubmit} data-testid="button-submit-donor-verification">
+                  {submit.isPending ? 'Sending…' : status === 'PENDING' ? 'Complete my request' : status === 'REJECTED' ? 'Submit new evidence' : 'Submit for review'}
+                </button>
+                {drafts.length === 0 && <small className="ws-muted">Attach at least one identity document before you can submit.</small>}
+              </form>
+            )}
+        </>
+      )}
+      {documents.length > 0 && (
+        <ul className="ws-docs">
+          {documents.map((document) => (
+            <li key={document.id}>
+              <FileText size={16} />
+              <span>
+                <b>{donorDocumentTypes.find((item) => item.value === document.documentType)?.label ?? document.documentType}</b>
+                <small>{document.originalFilename} · {document.sizeBytes < 1024 * 1024 ? `${Math.max(1, Math.round(document.sizeBytes / 1024))} KB` : `${(document.sizeBytes / 1024 / 1024).toFixed(1)} MB`} · {document.submitted ? 'submitted' : 'not submitted yet'}</small>
+              </span>
+              <button className="ws-btn ws-btn-ghost ws-btn-sm" onClick={() => openDocument(document.id)} disabled={access.isPending}>View</button>
+              {!document.submitted && <button className="ws-icon-btn" aria-label={`Remove ${document.originalFilename}`} onClick={() => remove.mutate({ id: document.id }, { onSuccess: refresh, onError: (error) => setFeedback({ error }) })} disabled={remove.isPending}><Trash2 size={16} /></button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Feedback error={feedback.error} success={feedback.ok} />
+    </Card>
+  );
+}
+
+function TeacherVerificationCard() {
   const client = useQueryClient();
   const verification = useGetMyVerification();
   const submit = useSubmitVerification();
@@ -18,17 +166,15 @@ export function VerificationCard({ kind }: { kind: 'donor' | 'teacher' }) {
   const [feedback, setFeedback] = useState<{ ok?: string; error?: unknown }>({});
   const record = verification.data?.[0];
   const status = record?.status;
-  const canCompleteLegacyDonorRequest = kind === 'donor' && status === 'PENDING' && !record?.applicantNote?.trim() && !record?.documentProvided;
-  const locked = submit.isPending || (status === 'PENDING' && !canCompleteLegacyDonorRequest) || status === 'VERIFIED';
+  const locked = submit.isPending || status === 'PENDING' || status === 'VERIFIED';
   return (
-    <Card title={kind === 'donor' ? 'Donor verification' : 'Verification'} hint={kind === 'donor' ? 'This review is separate from email confirmation. Share a little about yourself or your organisation so schools can trust your offers.' : 'A quick check of your school affiliation.'}>
-      {status === 'VERIFIED' ? <Notice tone="good"><ShieldCheck size={16} /> You’re verified. Thank you!</Notice> : status === 'PENDING' && !canCompleteLegacyDonorRequest ? <Notice>We’re reviewing your submitted details. We’ll notify you as soon as it’s done.</Notice> : (
+    <Card title="Verification" hint="A quick check of your school affiliation.">
+      {status === 'VERIFIED' ? <Notice tone="good"><ShieldCheck size={16} /> You’re verified. Thank you!</Notice> : status === 'PENDING' ? <Notice>We’re reviewing your submitted details. We’ll notify you as soon as it’s done.</Notice> : (
         <form className="ws-form" onSubmit={form.handleSubmit((v) => { setFeedback({}); submit.mutate({ data: v }, { onSuccess: () => { setFeedback({ ok: 'Sent for review.' }); void client.invalidateQueries({ queryKey: getGetMyVerificationQueryKey() }); }, onError: (error) => setFeedback({ error }) }); })}>
-          {status === 'REJECTED' && <Notice tone="warn">Your last submission wasn’t approved. Add more context and try again.</Notice>}
-          <label className="ws-field">Tell us a little about {kind === 'donor' ? 'yourself or your organisation' : 'your role at the school'}
-            <textarea className="ws-input" rows={3} maxLength={500} {...form.register('note', { required: true })} data-testid={`input-${kind}-verification-note`} />
+          <label className="ws-field">Tell us about your role at the school
+            <textarea className="ws-input" rows={3} maxLength={500} {...form.register('note', { required: true })} data-testid="input-teacher-verification-note" />
           </label>
-          <button className="ws-btn ws-btn-primary" disabled={locked} data-testid={`button-submit-${kind}-verification`}>Submit for verification</button>
+          <button className="ws-btn ws-btn-primary" disabled={locked} data-testid="button-submit-teacher-verification">Submit for verification</button>
         </form>
       )}
       <Feedback error={feedback.error} success={feedback.ok} />
