@@ -190,6 +190,22 @@ export function NotificationsPage() {
   const unreadMessages = (notifications.data ?? []).filter((notification) => notification.type === 'ORDER_MESSAGE' && !notification.readAt).length;
   const messagesHref = path.startsWith('/donor') ? '/donor/messages' : '/teacher/messages';
   const homeHref = path.startsWith('/donor') ? '/donor' : path.startsWith('/teacher') ? '/teacher' : '/admin';
+  const openUnreadMessageNotifications = () => {
+    (notifications.data ?? [])
+      .filter((notification) => notification.type === 'ORDER_MESSAGE' && !notification.readAt)
+      .forEach((notification) => {
+        mark.mutate({ id: notification.id }, {
+          onSuccess: () => void client.invalidateQueries({ queryKey: getGetNotificationsQueryKey() }),
+        });
+      });
+  };
+  const openNotification = (notification: { id: string; readAt: string | null }) => {
+    if (!notification.readAt) {
+      mark.mutate({ id: notification.id }, {
+        onSuccess: () => void client.invalidateQueries({ queryKey: getGetNotificationsQueryKey() }),
+      });
+    }
+  };
   return (
     <div className="ws-col ws-col-wide">
       <PageHeader
@@ -201,13 +217,13 @@ export function NotificationsPage() {
         {notifications.isError && <ErrorState onRetry={() => void notifications.refetch()} />}
         {unreadMessages > 0 && <div className="ws-unread-message-banner" role="status">
           <div><strong>{unreadMessages} new handoff {unreadMessages === 1 ? 'message' : 'messages'}</strong><p>Open your inbox to catch up on the conversation.</p></div>
-          <Link className="ws-btn ws-btn-primary ws-btn-sm" href={messagesHref}>Open Messages</Link>
+          <Link className="ws-btn ws-btn-primary ws-btn-sm" href={messagesHref} onClick={openUnreadMessageNotifications}>Open Messages</Link>
         </div>}
         <ListRows empty={notifications.isLoading ? 'Loading…' : 'You’re all caught up 🌱'}
           items={(notifications.data ?? []).map((n) => ({
             id: n.id, title: n.title, detail: n.body, status: n.readAt ? 'Read' : n.type === 'ORDER_MESSAGE' ? 'New message' : 'New',
             right: <>
-              {n.targetPath && <Link className="ws-btn ws-btn-soft ws-btn-sm" href={n.targetPath}>Open</Link>}
+              {n.targetPath && <Link className="ws-btn ws-btn-soft ws-btn-sm" href={n.targetPath} onClick={() => openNotification(n)}>Open</Link>}
               {!n.readAt && <button className="ws-btn ws-btn-ghost ws-btn-sm" onClick={() => mark.mutate({ id: n.id }, { onSuccess: () => void client.invalidateQueries({ queryKey: getGetNotificationsQueryKey() }) })} data-testid={`button-read-notification-${n.id}`}>Mark read</button>}
             </>,
           }))} />
