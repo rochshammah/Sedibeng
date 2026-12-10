@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation } from 'wouter';
-import { FileText, Paperclip, ShieldCheck, Trash2 } from 'lucide-react';
+import { FileText, Paperclip, ShieldCheck, Trash2, X } from 'lucide-react';
 import {
   customFetch, getGetDonorVerificationQueryKey, getGetMyVerificationQueryKey,
   getGetNotificationsQueryKey, useAccessVerificationDocument,
@@ -184,14 +184,19 @@ function TeacherVerificationCard() {
 
 export function NotificationsPage() {
   const client = useQueryClient();
-  const [path] = useLocation();
+  const [path, navigate] = useLocation();
   const notifications = useGetNotifications();
   const mark = useMarkNotificationRead();
   const unreadMessages = (notifications.data ?? []).filter((notification) => notification.type === 'ORDER_MESSAGE' && !notification.readAt).length;
   const messagesHref = path.startsWith('/donor') ? '/donor/messages' : '/teacher/messages';
+  const homeHref = path.startsWith('/donor') ? '/donor' : path.startsWith('/teacher') ? '/teacher' : '/admin';
   return (
     <div className="ws-col ws-col-wide">
-      <PageHeader title="Notifications" subtitle="New handoff messages and updates about your offers, requests and account." />
+      <PageHeader
+        title="Notifications"
+        subtitle="New handoff messages and updates about your offers, requests and account."
+        action={<button type="button" className="ws-btn ws-btn-ghost ws-btn-sm" onClick={() => navigate(homeHref)} aria-label="Close notifications" data-testid="button-close-notifications"><X size={15} />Close</button>}
+      />
       <Card>
         {notifications.isError && <ErrorState onRetry={() => void notifications.refetch()} />}
         {unreadMessages > 0 && <div className="ws-unread-message-banner" role="status">
