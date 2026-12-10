@@ -44,6 +44,7 @@ export function Header() {
     <nav className="nav-links" aria-label="Main navigation">
       <Link href="/requests" data-testid="link-catalogue">Browse requests</Link>
       <a href="/#how-it-works" data-testid="link-how-it-works">How it works</a>
+      <a href="/#about-us" data-testid="link-about-us">About us</a>
       <Link href={workspace} data-testid="link-account">{user ? 'Your workspace' : 'Your account'}</Link>
     </nav>
     <div className="nav-actions">
@@ -70,6 +71,7 @@ export function Footer() {
       <Link href="/register/teacher" data-testid="footer-teacher">For teachers</Link>
       <Link href="/register/donor" data-testid="footer-donor">For donors</Link>
       <Link href="/sign-in" data-testid="footer-sign-in">Sign in</Link>
+      <a href="/#about-us" data-testid="footer-about-us">About us</a>
       <a href="/#safeguarding" data-testid="footer-safeguarding">Safeguarding</a>
       <a href="/#privacy" data-testid="footer-privacy">Privacy principles</a>
       <a href="/#faq" data-testid="footer-faq">FAQs</a>
