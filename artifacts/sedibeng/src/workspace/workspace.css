@@ -5,7 +5,7 @@
   --ws-bad: #b42318; --ws-bad-bg: #fde8e6; --ws-good: #1e6b46; --ws-good-bg: #def3e6;
 }
 .ws-app {
-  min-height: 100dvh; background: var(--ws-bg); color: var(--ws-ink);
+  min-height: 100vh; min-height: 100dvh; background: var(--ws-bg); color: var(--ws-ink);
   font-family: 'DM Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5;
 }
 .ws-app *, .ws-app *::before, .ws-app *::after { box-sizing: border-box; }
@@ -15,7 +15,7 @@
 .ws-app button { font-family: inherit; cursor: pointer; }
 
 /* top bar */
-.ws-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; height: 62px; padding: 0 clamp(14px, 3vw, 28px); background: rgba(255,255,255,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--ws-line); }
+.ws-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; height: calc(62px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) clamp(14px, 3vw, 28px) 0; background: rgba(255,255,255,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--ws-line); }
 .ws-top-actions { display: flex; align-items: center; gap: 8px; }
 .ws-icon-btn { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: var(--ws-ink); }
 .ws-icon-btn:hover { background: var(--ws-soft); }

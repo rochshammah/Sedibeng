@@ -381,6 +381,8 @@
 * { box-sizing:border-box; }
 html { scroll-behavior:smooth; }
 body { margin:0; min-width:320px; background:var(--paper); color:var(--ink); font-family:'DM Sans',sans-serif; }
+html,body,#root { width:100%; min-height:100%; }
+body { min-height:100dvh; overscroll-behavior-y:none; }
 button,input,select { font:inherit; }
 a { color:inherit; text-decoration:none; }
 img { display:block; max-width:100%; }
@@ -733,6 +735,28 @@ body{background:var(--paper);color:var(--ink)}
 @media(max-width:375px) {
   .site-header { padding:0 14px; }
   .site-header .nav-links { display:none; }
+}
+
+/* PWA edge-to-edge layout: reserve only the actual device safe areas. */
+.site-header {
+  height: calc(74px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+}
+.site-shell,
+.ws-app {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+@media(max-width:680px) {
+  .site-header {
+    height: calc(66px + env(safe-area-inset-top));
+  }
+  .ws-tabs {
+    left: 0;
+    right: 0;
+    bottom: 0;
+  }
 }
 
 /* Role dashboards: a quiet, editorial workspace rather than an admin template. */
