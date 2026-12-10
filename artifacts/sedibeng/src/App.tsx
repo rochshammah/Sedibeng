@@ -1,23 +1,42 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Redirect, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
-import { useGetCsrfToken, getGetCsrfTokenQueryKey, setCsrfTokenGetter } from '@workspace/api-client-react';
+import { getCsrfToken, setCsrfTokenGetter } from '@workspace/api-client-react';
 import { AuthPage, HomePage, NotFoundPage, RequestDetailPage, RequestsPage } from './pages/pages';
 import { Workspace, areaForPath } from './workspace';
 import { Footer, Header } from './components/site';
 
 const queryClient = new QueryClient();
+let csrfToken: string | null = null;
+let csrfTokenPromise: Promise<string | null> | null = null;
+let csrfTokenExpiresAt = 0;
+
+async function getLazyCsrfToken() {
+  if (csrfToken && Date.now() < csrfTokenExpiresAt) return csrfToken;
+  csrfToken = null;
+  if (!csrfTokenPromise) {
+    csrfTokenPromise = getCsrfToken()
+      .then((result) => {
+        csrfToken = result.csrfToken;
+        csrfTokenExpiresAt = Date.now() + 10 * 60 * 1000;
+        return csrfToken;
+      })
+      .catch(() => null)
+      .finally(() => {
+        csrfTokenPromise = null;
+      });
+  }
+  return csrfTokenPromise;
+}
 
 function Bootstrap() {
-  const csrf = useGetCsrfToken({ query: { queryKey: getGetCsrfTokenQueryKey(), staleTime: 5 * 60_000 } });
-  const token = useRef<string | null>(null);
-  token.current = csrf.data?.csrfToken ?? null;
-  useEffect(() => { setCsrfTokenGetter(() => token.current); return () => setCsrfTokenGetter(null); }, []);
-  if (csrf.isLoading) return <div className="page-state"><div className="skeleton-line"/><p>Preparing a secure session…</p></div>;
-  if (csrf.isError || !csrf.data?.csrfToken) return <div className="page-state"><h2>Secure connection unavailable</h2><p>We couldn’t prepare a protected connection for your account actions.</p><button className="button button-outline" onClick={() => void csrf.refetch()}>Try again</button></div>;
+  useEffect(() => {
+    setCsrfTokenGetter(getLazyCsrfToken);
+    return () => setCsrfTokenGetter(null);
+  }, []);
   return <Router/>;
 }
 
