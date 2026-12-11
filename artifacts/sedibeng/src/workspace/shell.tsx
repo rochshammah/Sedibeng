@@ -14,6 +14,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Brand } from '../components/site';
 import { Avatar } from './ui';
+import { LanguageToggle } from '../components/language-toggle';
+import { useLanguage } from '../lib/language';
 
 export type Area = 'DONOR' | 'TEACHER' | 'ADMIN';
 
@@ -21,33 +23,33 @@ export const homePath: Record<Area, string> = { DONOR: '/donor', TEACHER: '/teac
 
 type NavItem = { href: string; label: string; icon: LucideIcon; badge?: number; pulse?: boolean; match?: (path: string) => boolean };
 
-function navFor(area: Area, pendingOffers: number, unreadMessages: number): NavItem[] {
+function navFor(area: Area, pendingOffers: number, unreadMessages: number, t: (key: string) => string): NavItem[] {
   if (area === 'DONOR') {
     return [
-      { href: '/donor', label: 'Home', icon: Home, match: (p) => p === '/donor' || p.startsWith('/donor/request') },
-      { href: '/donor/saved', label: 'Saved', icon: Bookmark },
-      { href: '/donor/goods', label: 'My goods', icon: Package },
-      { href: '/donor/activity', label: 'Activity', icon: HandHeart },
-      { href: '/donor/messages', label: 'Messages', icon: MessageSquare, badge: unreadMessages, pulse: unreadMessages > 0 },
-      { href: '/donor/me', label: 'Me', icon: User },
+      { href: '/donor', label: t('workspace.home'), icon: Home, match: (p) => p === '/donor' || p.startsWith('/donor/request') },
+      { href: '/donor/saved', label: t('workspace.saved'), icon: Bookmark },
+      { href: '/donor/goods', label: t('workspace.goods'), icon: Package },
+      { href: '/donor/activity', label: t('workspace.activity'), icon: HandHeart },
+      { href: '/donor/messages', label: t('workspace.messages'), icon: MessageSquare, badge: unreadMessages, pulse: unreadMessages > 0 },
+      { href: '/donor/me', label: t('workspace.me'), icon: User },
     ];
   }
   if (area === 'TEACHER') {
     return [
-      { href: '/teacher', label: 'Home', icon: Home, match: (p) => p === '/teacher' },
-      { href: '/teacher/requests', label: 'Requests', icon: ClipboardList },
-      { href: '/teacher/offers', label: 'Offers', icon: Gift, badge: pendingOffers },
-      { href: '/teacher/handoffs', label: 'Handoffs', icon: Truck },
-      { href: '/teacher/messages', label: 'Messages', icon: MessageSquare, badge: unreadMessages, pulse: unreadMessages > 0 },
-      { href: '/teacher/me', label: 'Me', icon: User },
+      { href: '/teacher', label: t('workspace.home'), icon: Home, match: (p) => p === '/teacher' },
+      { href: '/teacher/requests', label: t('workspace.requests'), icon: ClipboardList },
+      { href: '/teacher/offers', label: t('workspace.offers'), icon: Gift, badge: pendingOffers },
+      { href: '/teacher/handoffs', label: t('workspace.handoffs'), icon: Truck },
+      { href: '/teacher/messages', label: t('workspace.messages'), icon: MessageSquare, badge: unreadMessages, pulse: unreadMessages > 0 },
+      { href: '/teacher/me', label: t('workspace.me'), icon: User },
     ];
   }
   return [
-    { href: '/admin', label: 'Home', icon: Home, match: (p) => p === '/admin' },
-    { href: '/admin/verifications', label: 'Verify', icon: ShieldCheck },
-    { href: '/admin/moderation', label: 'Moderate', icon: Inbox },
-    { href: '/admin/users', label: 'People', icon: Users },
-    { href: '/admin/reports', label: 'Reports', icon: Flag },
+    { href: '/admin', label: t('workspace.home'), icon: Home, match: (p) => p === '/admin' },
+    { href: '/admin/verifications', label: t('workspace.verify'), icon: ShieldCheck },
+    { href: '/admin/moderation', label: t('workspace.moderate'), icon: Inbox },
+    { href: '/admin/users', label: t('workspace.people'), icon: Users },
+    { href: '/admin/reports', label: t('workspace.reports'), icon: Flag },
   ];
 }
 
@@ -71,6 +73,7 @@ export function RoleGuard({ area, children }: { area: Area; children: ReactNode 
 
 export function AppShell({ area, children }: { area: Area; children: ReactNode }) {
   const client = useQueryClient();
+  const { t } = useLanguage();
   const [path, navigate] = useLocation();
   const session = useGetAuthSession({ query: { queryKey: getGetAuthSessionQueryKey() } });
   const logout = useLogout();
@@ -81,7 +84,7 @@ export function AppShell({ area, children }: { area: Area; children: ReactNode }
   const unread = (notifications.data ?? []).filter((item) => !item.readAt).length;
   const unreadMessages = (notifications.data ?? []).filter((item) => item.type === 'ORDER_MESSAGE' && !item.readAt).length;
   const pendingOffers = (offers.data ?? []).filter((item) => item.status === 'PENDING_TEACHER_REVIEW').length;
-  const nav = navFor(area, pendingOffers, unreadMessages);
+  const nav = navFor(area, pendingOffers, unreadMessages, t);
   const home = homePath[area];
   const isActive = (item: NavItem) => (item.match ? item.match(path) : path.startsWith(item.href));
 
@@ -92,8 +95,9 @@ export function AppShell({ area, children }: { area: Area; children: ReactNode }
       <header className="ws-top">
         <Brand />
         <div className="ws-top-actions">
-          {area === 'TEACHER' && <Link href="/teacher/requests/new" className="ws-btn ws-btn-primary ws-btn-sm ws-hide-xs" data-testid="link-post-need"><Plus size={15} />Post a need</Link>}
-          <Link href={`${home}/notifications`} className="ws-icon-btn" aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'} data-testid="link-notifications">
+          <LanguageToggle compact />
+          {area === 'TEACHER' && <Link href="/teacher/requests/new" className="ws-btn ws-btn-primary ws-btn-sm ws-hide-xs" data-testid="link-post-need"><Plus size={15} />{t('workspace.post')}</Link>}
+          <Link href={`${home}/notifications`} className="ws-icon-btn" aria-label={t('workspace.notifications')} data-testid="link-notifications">
             <Bell size={20} />{unread > 0 && <i className="ws-dot">{unread > 9 ? '9+' : unread}</i>}
           </Link>
           <DropdownMenu>
@@ -112,7 +116,7 @@ export function AppShell({ area, children }: { area: Area; children: ReactNode }
         <aside className="ws-side" aria-label="Sections">
           <nav>
             {nav.map((item) => (
-              <Link key={item.href} href={item.href} className={isActive(item) ? 'is-active' : ''} aria-current={isActive(item) ? 'page' : undefined} aria-label={item.pulse ? `${item.label}, ${item.badge} unread messages` : undefined} data-testid={item.label === 'Messages' ? 'link-nav-messages-desktop' : undefined}>
+              <Link key={item.href} href={item.href} className={isActive(item) ? 'is-active' : ''} aria-current={isActive(item) ? 'page' : undefined} aria-label={item.pulse ? `${item.label}, ${item.badge} unread messages` : undefined} data-testid={item.href.endsWith('/messages') ? 'link-nav-messages-desktop' : undefined}>
                 <item.icon size={19} /><span>{item.label}</span>{!!item.badge && <i className={`ws-count${item.pulse ? ' ws-unread-pulse' : ''}`}>{item.badge > 9 ? '9+' : item.badge}</i>}
               </Link>
             ))}
@@ -124,7 +128,7 @@ export function AppShell({ area, children }: { area: Area; children: ReactNode }
 
       <nav className="ws-tabs" aria-label="Sections">
         {nav.map((item) => (
-          <Link key={item.href} href={item.href} className={isActive(item) ? 'is-active' : ''} aria-current={isActive(item) ? 'page' : undefined} aria-label={item.pulse ? `${item.label}, ${item.badge} unread messages` : undefined} data-testid={item.label === 'Messages' ? 'link-nav-messages-mobile' : undefined}>
+          <Link key={item.href} href={item.href} className={isActive(item) ? 'is-active' : ''} aria-current={isActive(item) ? 'page' : undefined} aria-label={item.pulse ? `${item.label}, ${item.badge} unread messages` : undefined} data-testid={item.href.endsWith('/messages') ? 'link-nav-messages-mobile' : undefined}>
             <span className="ws-tab-icon"><item.icon size={22} />{!!item.badge && <i className={`ws-dot${item.pulse ? ' ws-unread-pulse' : ''}`}>{item.badge > 9 ? '9+' : item.badge}</i>}</span>
             <span>{item.label}</span>
           </Link>

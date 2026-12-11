@@ -978,6 +978,24 @@ body{background:var(--paper);color:var(--ink)}
 .install-app-button:hover { background:#eaf1e9; border-color:#9fb9a8; transform:translateY(-1px); }
 .install-app-button:focus-visible { outline:3px solid rgba(63,121,104,.28); outline-offset:2px; }
 .install-app-button svg { flex:0 0 auto; }
+.language-toggle {
+  min-height:38px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  border:1px solid #c9d0c5;
+  border-radius:9px;
+  padding:0 10px;
+  background:rgba(255,255,255,.42);
+  color:#20352f;
+  cursor:pointer;
+  font-size:11px;
+  font-weight:800;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.language-toggle:hover { background:#eaf1e9;border-color:#9fb9a8;transform:translateY(-1px); }
+.language-toggle:focus-visible { outline:3px solid rgba(63,121,104,.28);outline-offset:2px; }
 .install-dialog {
   width:calc(100vw - 28px);
   max-width:590px;

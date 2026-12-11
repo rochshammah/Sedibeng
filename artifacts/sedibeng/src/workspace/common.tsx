@@ -11,6 +11,7 @@ import {
 } from '@workspace/api-client-react';
 import { ErrorState } from '../components/site';
 import { Card, Feedback, ListRows, Notice, PageHeader } from './ui';
+import { useLanguage } from '../lib/language';
 
 export function VerificationCard({ kind }: { kind: 'donor' | 'teacher' }) {
   return kind === 'donor' ? <DonorVerificationCard /> : <TeacherVerificationCard />;
@@ -184,6 +185,7 @@ function TeacherVerificationCard() {
 
 export function NotificationsPage() {
   const client = useQueryClient();
+  const { t, language } = useLanguage();
   const [path, navigate] = useLocation();
   const notifications = useGetNotifications();
   const mark = useMarkNotificationRead();
@@ -209,15 +211,15 @@ export function NotificationsPage() {
   return (
     <div className="ws-col ws-col-wide">
       <PageHeader
-        title="Notifications"
+        title={t('workspace.notifications')}
         subtitle="New handoff messages and updates about your offers, requests and account."
-        action={<button type="button" className="ws-btn ws-btn-ghost ws-btn-sm" onClick={() => navigate(homeHref)} aria-label="Close notifications" data-testid="button-close-notifications"><X size={15} />Close</button>}
+        action={<button type="button" className="ws-btn ws-btn-ghost ws-btn-sm" onClick={() => navigate(homeHref)} aria-label={language === 'tn' ? 'Tswala dikitso' : 'Close notifications'} data-testid="button-close-notifications"><X size={15} />{language === 'tn' ? 'Tswala' : 'Close'}</button>}
       />
       <Card>
         {notifications.isError && <ErrorState onRetry={() => void notifications.refetch()} />}
         {unreadMessages > 0 && <div className="ws-unread-message-banner" role="status">
           <div><strong>{unreadMessages} new handoff {unreadMessages === 1 ? 'message' : 'messages'}</strong><p>Open your inbox to catch up on the conversation.</p></div>
-          <Link className="ws-btn ws-btn-primary ws-btn-sm" href={messagesHref} onClick={openUnreadMessageNotifications}>Open Messages</Link>
+          <Link className="ws-btn ws-btn-primary ws-btn-sm" href={messagesHref} onClick={openUnreadMessageNotifications}>{language === 'tn' ? 'Bula melaetsa' : 'Open Messages'}</Link>
         </div>}
         <ListRows empty={notifications.isLoading ? 'Loading…' : 'You’re all caught up 🌱'}
           items={(notifications.data ?? []).map((n) => ({

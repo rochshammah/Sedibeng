@@ -3,6 +3,8 @@ import { Link } from 'wouter';
 import { ArrowUpRight, BookOpen, HeartHandshake, Shield } from 'lucide-react';
 import { useGetAuthSession } from '@workspace/api-client-react';
 import { InstallAppButton } from './install-app';
+import { LanguageToggle } from './language-toggle';
+import { useLanguage } from '../lib/language';
 
 const fallbackPhoto = '/images/sedibeng-community-preparation.jpg';
 
@@ -31,6 +33,7 @@ export function Brand() {
 
 export function Header() {
   const session = useGetAuthSession();
+  const { t } = useLanguage();
   const user = session.data?.user;
   const workspace = user
     ? user.role === 'ADMIN'
@@ -42,21 +45,22 @@ export function Header() {
   return <header className="site-header" data-testid="site-header">
     <Brand />
     <nav className="nav-links" aria-label="Main navigation">
-      <Link href="/requests" data-testid="link-catalogue">Browse requests</Link>
-      <a href="/#how-it-works" data-testid="link-how-it-works">How it works</a>
-      <a href="/#about-us" data-testid="link-about-us">About us</a>
-      <Link href={workspace} data-testid="link-account">{user ? 'Your workspace' : 'Your account'}</Link>
+      <Link href="/requests" data-testid="link-catalogue">{t('nav.requests')}</Link>
+      <a href="/#how-it-works" data-testid="link-how-it-works">{t('nav.how')}</a>
+      <a href="/#about-us" data-testid="link-about-us">{t('nav.about')}</a>
+      <Link href={workspace} data-testid="link-account">{user ? t('nav.workspace') : t('nav.account')}</Link>
     </nav>
     <div className="nav-actions">
+      <LanguageToggle />
       <InstallAppButton />
       {user ? (
         <Link href={workspace} className="button button-primary" data-testid="link-workspace">
-          Open workspace <ArrowUpRight size={15}/>
+          {t('nav.open')} <ArrowUpRight size={15}/>
         </Link>
       ) : (
         <>
-          <Link href="/sign-in" className="button button-outline" data-testid="link-sign-in">Sign in</Link>
-          <Link href="/register/donor" className="button button-primary" data-testid="link-give-goods">Give goods <ArrowUpRight size={15}/></Link>
+          <Link href="/sign-in" className="button button-outline" data-testid="link-sign-in">{t('nav.signin')}</Link>
+          <Link href="/register/donor" className="button button-primary" data-testid="link-give-goods">{t('nav.give')} <ArrowUpRight size={15}/></Link>
         </>
       )}
     </div>
@@ -64,17 +68,18 @@ export function Header() {
 }
 
 export function Footer() {
+  const { t } = useLanguage();
   return <footer className="footer" data-testid="site-footer"><div className="footer-inner">
     <Brand />
     <div className="footer-links">
-      <Link href="/requests" data-testid="footer-catalogue">Requests</Link>
-      <Link href="/register/teacher" data-testid="footer-teacher">For teachers</Link>
-      <Link href="/register/donor" data-testid="footer-donor">For donors</Link>
-      <Link href="/sign-in" data-testid="footer-sign-in">Sign in</Link>
-      <a href="/#about-us" data-testid="footer-about-us">About us</a>
-      <a className="footer-developer-link" href="https://shammahmakati.vercel.app" target="_blank" rel="noopener noreferrer" data-testid="footer-developer-credit">Developed by Shammah Makati</a>
+      <Link href="/requests" data-testid="footer-catalogue">{t('nav.footer.requests')}</Link>
+      <Link href="/register/teacher" data-testid="footer-teacher">{t('nav.footer.teacher')}</Link>
+      <Link href="/register/donor" data-testid="footer-donor">{t('nav.footer.donor')}</Link>
+      <Link href="/sign-in" data-testid="footer-signin">{t('nav.footer.signin')}</Link>
+      <a href="/#about-us" data-testid="footer-about-us">{t('nav.footer.about')}</a>
+      <a className="footer-developer-link" href="https://shammahmakati.vercel.app" target="_blank" rel="noopener noreferrer" data-testid="footer-developer-credit">{t('footer.developed')}</a>
     </div>
-    <span>© Sedibeng · Shared with care</span>
+    <span>© Sedibeng · {t('footer.shared')}</span>
   </div></footer>;
 }
 

@@ -8,6 +8,7 @@ import { getCsrfToken, setCsrfTokenGetter } from '@workspace/api-client-react';
 import { AuthPage, HomePage, NotFoundPage, RequestDetailPage, RequestsPage } from './pages/pages';
 import { Workspace, areaForPath } from './workspace';
 import { Footer, Header } from './components/site';
+import { LanguageProvider } from './lib/language';
 
 const queryClient = new QueryClient();
 let csrfToken: string | null = null;
@@ -63,6 +64,6 @@ function Router() {
 }
 
 function App() {
-  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Bootstrap/></WouterRouter><Toaster/></TooltipProvider></QueryClientProvider>;
+  return <LanguageProvider><QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Bootstrap/></WouterRouter><Toaster/></TooltipProvider></QueryClientProvider></LanguageProvider>;
 }
 export default App;

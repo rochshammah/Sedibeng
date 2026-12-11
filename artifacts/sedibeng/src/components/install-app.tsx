@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, MoreVertical, Share2 } from 'lucide-react';
+import { useLanguage } from '../lib/language';
 import {
   Dialog,
   DialogContent,
@@ -36,6 +37,7 @@ function currentInstallPlatform(): InstallPlatform {
 }
 
 export function InstallAppButton() {
+  const { t } = useLanguage();
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [isAppleDevice, setIsAppleDevice] = useState(false);
   const [platform, setPlatform] = useState<InstallPlatform>('computer');
@@ -89,26 +91,26 @@ export function InstallAppButton() {
         type="button"
         className="install-app-button"
         onClick={() => void handleInstall()}
-        aria-label="Install the Sedibeng app"
+        aria-label={t('install.button')}
       >
         <Download size={16} aria-hidden="true" />
-        <span className="install-app-label">Install app</span>
+        <span className="install-app-label">{t('install.button')}</span>
       </button>
 
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="install-dialog">
           <DialogHeader>
-            <DialogTitle>Get Sedibeng on your device</DialogTitle>
+            <DialogTitle>{t('install.title')}</DialogTitle>
             <DialogDescription className="install-dialog-description">
-              Add Sedibeng to your Home Screen for quick access.
+              {t('install.description')}
             </DialogDescription>
           </DialogHeader>
 
           <div className="install-platform-grid install-platform-grid-single">
             {platform === 'ios' && (
               <section className="install-platform-card install-platform-ios">
-                <h3><Share2 size={18} aria-hidden="true" /> iPhone or iPad</h3>
-                <p className="install-platform-note">Use Safari for these steps.</p>
+                <h3><Share2 size={18} aria-hidden="true" /> {t('install.ios.title')}</h3>
+                <p className="install-platform-note">{t('install.ios.note')}</p>
                 <ol className="install-steps">
                   <li>Open <strong>sedibeng.vercel.app</strong> in Safari.</li>
                   <li>Tap the <strong>Share</strong> button at the bottom of Safari.</li>
@@ -120,8 +122,8 @@ export function InstallAppButton() {
 
             {platform === 'android' && (
               <section className="install-platform-card">
-                <h3><MoreVertical size={18} aria-hidden="true" /> Android</h3>
-                <p className="install-platform-note">Use Chrome for the quickest install.</p>
+                <h3><MoreVertical size={18} aria-hidden="true" /> {t('install.android.title')}</h3>
+                <p className="install-platform-note">{t('install.android.note')}</p>
                 <ol className="install-steps">
                   <li>Open Sedibeng in <strong>Chrome</strong>.</li>
                   <li>Tap Chrome’s <strong>⋮</strong> menu.</li>
@@ -132,8 +134,8 @@ export function InstallAppButton() {
 
             {platform === 'computer' && (
               <section className="install-platform-card">
-                <h3><Download size={18} aria-hidden="true" /> Computer</h3>
-                <p className="install-platform-note">Chrome and Edge support app installation.</p>
+                <h3><Download size={18} aria-hidden="true" /> {t('install.computer.title')}</h3>
+                <p className="install-platform-note">{t('install.computer.note')}</p>
                 <ol className="install-steps">
                   <li>Open Sedibeng in <strong>Chrome or Edge</strong>.</li>
                   <li>Choose <strong>Install Sedibeng</strong> from the address-bar icon or browser menu.</li>
