@@ -72,8 +72,8 @@ export function Footer() {
       <Link href="/register/donor" data-testid="footer-donor">For donors</Link>
       <Link href="/sign-in" data-testid="footer-sign-in">Sign in</Link>
       <a href="/#about-us" data-testid="footer-about-us">About us</a>
+      <a className="footer-developer-link" href="https://shammahmakati.vercel.app" target="_blank" rel="noopener noreferrer" data-testid="footer-developer-credit">Developed by Shammah Makati</a>
     </div>
-    <a href="https://shammahmakati.vercel.app" target="_blank" rel="noopener noreferrer" data-testid="footer-developer-credit">Developed by Shammah Makati</a>
     <span>© Sedibeng · Shared with care</span>
   </div></footer>;
 }
