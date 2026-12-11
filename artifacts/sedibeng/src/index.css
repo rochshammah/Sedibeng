@@ -990,6 +990,7 @@ body{background:var(--paper);color:var(--ink)}
 }
 .install-dialog-description { color:#66756f; line-height:1.55; }
 .install-platform-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px; }
+.install-platform-grid-single { grid-template-columns:1fr; }
 .install-platform-card { min-width:0; padding:15px; border:1px solid #e1e4db; border-radius:12px; background:#fffefa; }
 .install-platform-ios { grid-column:1 / -1; }
 .install-platform-card h3 { display:flex; align-items:center; gap:8px; margin:0; color:#25463a; font-size:14px; }

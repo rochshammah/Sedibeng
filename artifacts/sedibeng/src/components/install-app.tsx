@@ -13,6 +13,8 @@ interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
+type InstallPlatform = 'ios' | 'android' | 'computer';
+
 function isAppleMobileDevice() {
   return (
     /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -27,14 +29,22 @@ function isRunningInstalled() {
   );
 }
 
+function currentInstallPlatform(): InstallPlatform {
+  if (isAppleMobileDevice()) return 'ios';
+  if (/Android/i.test(navigator.userAgent)) return 'android';
+  return 'computer';
+}
+
 export function InstallAppButton() {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [isAppleDevice, setIsAppleDevice] = useState(false);
+  const [platform, setPlatform] = useState<InstallPlatform>('computer');
   const [isInstalled, setIsInstalled] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     setIsAppleDevice(isAppleMobileDevice());
+    setPlatform(currentInstallPlatform());
     setIsInstalled(isRunningInstalled());
 
     const handleBeforeInstall = (event: Event) => {
@@ -57,12 +67,13 @@ export function InstallAppButton() {
   const handleInstall = async () => {
     if (!isAppleDevice && installPrompt) {
       const prompt = installPrompt;
-      setInstallPrompt(null);
       try {
         await prompt.prompt();
         const choice = await prompt.userChoice;
         if (choice.outcome === 'accepted') setIsInstalled(true);
+        setInstallPrompt(null);
       } catch {
+        setInstallPrompt(null);
         setIsOpen(true);
       }
       return;
@@ -93,37 +104,42 @@ export function InstallAppButton() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="install-platform-grid">
-            <section className="install-platform-card install-platform-ios">
-              <h3><Share2 size={18} aria-hidden="true" /> iPhone or iPad</h3>
-              <p className="install-platform-note">Use Safari for these steps.</p>
-              <ol className="install-steps">
-                <li>Open <strong>sedibeng.vercel.app</strong> in Safari. If it opened in another app, choose “Open in Safari”.</li>
-                <li>Tap the <strong>Share</strong> button — the square with an arrow pointing up.</li>
-                <li>Scroll the menu and tap <strong>Add to Home Screen</strong>. If it is missing, scroll to “Edit Actions” and add it.</li>
-                <li>If you see <strong>Open as Web App</strong>, turn it on, then tap <strong>Add</strong>.</li>
-                <li>Open Sedibeng from its new icon on your Home Screen.</li>
-              </ol>
-            </section>
+          <div className="install-platform-grid install-platform-grid-single">
+            {platform === 'ios' && (
+              <section className="install-platform-card install-platform-ios">
+                <h3><Share2 size={18} aria-hidden="true" /> iPhone or iPad</h3>
+                <p className="install-platform-note">Use Safari for these steps.</p>
+                <ol className="install-steps">
+                  <li>Open <strong>sedibeng.vercel.app</strong> in Safari.</li>
+                  <li>Tap the <strong>Share</strong> button at the bottom of Safari.</li>
+                  <li>Choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</li>
+                  <li>Open Sedibeng from its new Home Screen icon.</li>
+                </ol>
+              </section>
+            )}
 
-            <section className="install-platform-card">
-              <h3><MoreVertical size={18} aria-hidden="true" /> Android</h3>
-              <p className="install-platform-note">Chrome gives the smoothest install.</p>
-              <ol className="install-steps">
-                <li>Open Sedibeng in <strong>Chrome</strong>.</li>
-                <li>Tap <strong>Install app</strong> on this page, or open Chrome’s <strong>⋮</strong> menu.</li>
-                <li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>, then confirm.</li>
-              </ol>
-            </section>
+            {platform === 'android' && (
+              <section className="install-platform-card">
+                <h3><MoreVertical size={18} aria-hidden="true" /> Android</h3>
+                <p className="install-platform-note">Use Chrome for the quickest install.</p>
+                <ol className="install-steps">
+                  <li>Open Sedibeng in <strong>Chrome</strong>.</li>
+                  <li>Tap Chrome’s <strong>⋮</strong> menu.</li>
+                  <li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+                </ol>
+              </section>
+            )}
 
-            <section className="install-platform-card">
-              <h3><Download size={18} aria-hidden="true" /> Computer</h3>
-              <p className="install-platform-note">Chrome and Edge support installation.</p>
-              <ol className="install-steps">
-                <li>Open Sedibeng in Chrome or Edge.</li>
-                <li>Choose <strong>Install Sedibeng</strong> from the browser menu or address bar.</li>
-              </ol>
-            </section>
+            {platform === 'computer' && (
+              <section className="install-platform-card">
+                <h3><Download size={18} aria-hidden="true" /> Computer</h3>
+                <p className="install-platform-note">Chrome and Edge support app installation.</p>
+                <ol className="install-steps">
+                  <li>Open Sedibeng in <strong>Chrome or Edge</strong>.</li>
+                  <li>Choose <strong>Install Sedibeng</strong> from the address-bar icon or browser menu.</li>
+                </ol>
+              </section>
+            )}
           </div>
         </DialogContent>
       </Dialog>
